@@ -1,30 +1,124 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
+const logger = require('./utils/logger');
+const { initSentry, captureException } = require('./utils/sentry');
 const seedDB = require('./seed/productSeeds');
 const syncPinecone = require('./sync/syncPinecone');
+const Product = require('./models/product');
 const productRoutes = require('./routes/products');
 const checkoutRoutes = require('./routes/checkout');
 const orderRoutes = require('./routes/orders');
 const authRoutes = require('./routes/auth');
-const { swaggerUi, swaggerSpec, setupSwaggerUi, setupSwaggerJson } = require('./docs/swagger');
+const searchRoutes = require('./routes/search');
+const aiRoutes = require('./routes/ai');
+const adminRoutes = require('./routes/admin');
+const { router: webhookRoutes } = require('./routes/webhooks');
+const { setupSwaggerUi, setupSwaggerJson } = require('./docs/swagger');
+const { securityHeaders, createRateLimiter } = require('./middleware/security');
+const { isRedisReady } = require('./services/redisClient');
+const { startQueueWorkers } = require('./services/queueService');
+const { sendPasswordResetEmail, sendOrderConfirmationEmail, sendOrderStatusUpdateEmail } = require('./services/emailService');
+const { ensureProductSyncedWithPinecone, removeProductFromPinecone } = require('./services/pineconeSync');
+const groqService = require('./services/groqService');
 
-// Create Express App
+initSentry();
+
 const app = express();
-const PORT = process.env.PORT || 8000;
+const PORT = Number(process.env.PORT) || 8000;
 
-// Database Connection + Seed + Vector Sync + Server Start
-mongoose
-  .connect(process.env.MONGO_URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
+app.set('trust proxy', 1);
+app.use(securityHeaders);
+app.use(cookieParser());
+
+const allowedOrigins = (
+  process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173'
+)
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin not allowed by CORS'));
+    },
+    credentials: true,
   })
-  .then(async () => {
+);
+
+app.use('/api/webhooks', webhookRoutes);
+app.use('/api/ai/visual-search', express.json({ limit: '6mb' }));
+
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+
+const globalApiLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  message: 'Too many API requests from this IP, please try again shortly.',
+});
+app.use('/api', globalApiLimiter);
+
+app.get('/', (_req, res) => {
+  res.redirect('/api-docs');
+});
+
+app.get('/api/health', (_req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? 'ok' : 'degraded',
+    database: dbReady ? 'connected' : 'disconnected',
+    redis: isRedisReady() ? 'connected' : 'fallback',
+    uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+setupSwaggerJson(app);
+setupSwaggerUi(app);
+
+app.use('/api/products', productRoutes);
+app.use('/api/checkout', checkoutRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/search', searchRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/ai', aiRoutes);
+app.use('/api/admin', adminRoutes);
+
+app.use('/api/*', (_req, res) => {
+  res.status(404).json({ error: 'API route not found' });
+});
+
+app.use((err, req, res, _next) => {
+  if (err?.message === 'Origin not allowed by CORS') {
+    return res.status(403).json({ error: err.message });
+  }
+  logger.error({ err: err?.message, path: req?.path }, 'Unhandled server error');
+  captureException(err, { path: req?.path, method: req?.method });
+  const status = err?.statusCode || 500;
+  return res.status(status).json({
+    error: process.env.NODE_ENV === 'production' ? 'Internal server error' : err?.message || 'Internal server error',
+  });
+});
+
+async function bootstrap() {
+  if (!process.env.MONGO_URI) {
+    console.error('❌ MONGO_URI must be set');
+    process.exit(1);
+  }
+
+  try {
+    await mongoose.connect(process.env.MONGO_URI);
     console.log('MongoDB Connected');
 
-    // 1. Seed the database (only when necessary)
     const skipSeed = process.env.SKIP_SEED_ON_START === 'true';
     if (!skipSeed) {
       try {
@@ -38,47 +132,55 @@ mongoose
       } catch (err) {
         console.error('❌ Seeding error:', err);
       }
-    } else {
-      console.log('🌱 SKIP_SEED_ON_START enabled. Existing products preserved.');
     }
 
-    // 2. Sync with Pinecone (primary recommendation engine)
-    try {
-      await syncPinecone();
-      console.log('✅ Pinecone synced');
-    } catch (err) {
-      console.error('❌ Pinecone sync error (continuing with fallbacks):', err);
-    }
-
-    // 3. Start Express server
-    app.listen(PORT, '0.0.0.0', () => {
-      console.log(`Server ready on port ${PORT}.`);
+    startQueueWorkers({
+      emails: async (jobName, payload) => {
+        if (jobName === 'password-reset') return sendPasswordResetEmail(payload);
+        if (jobName === 'order-confirmation') return sendOrderConfirmationEmail(payload);
+        if (jobName === 'order-status') return sendOrderStatusUpdateEmail(payload);
+        return null;
+      },
+      'vector-sync': async (jobName, payload) => {
+        if (jobName === 'delete-product') return removeProductFromPinecone(payload.productId);
+        if (jobName === 'upsert-product') {
+          const doc = await Product.findById(payload.productId).lean();
+          if (doc) return ensureProductSyncedWithPinecone(doc);
+        }
+        return null;
+      },
+      'ai-enrichment': async (_jobName, payload) => {
+        const product = await Product.findById(payload.productId);
+        if (!product || !product.reviews?.length) return null;
+        const summary = await groqService.summarizeReviews(product.reviews).catch(() => null);
+        if (summary) product.aiReviewSummary = summary;
+        if (typeof groqService.generateProductInsights === 'function') {
+          const { insights } = await groqService.generateProductInsights({ product, reviews: product.reviews }).catch(() => ({}));
+          if (insights) product.aiInsights = { ...insights, updatedAt: new Date() };
+        }
+        await product.save();
+        return true;
+      },
     });
-  })
-  .catch(err => {
+
+    app.listen(PORT, '0.0.0.0', () => {
+      logger.info({ port: PORT }, `Server ready on port ${PORT}.`);
+    });
+
+    // Run vector index sync asynchronously after server starts accepting healthchecks
+    if (process.env.PINECONE_API_KEY && process.env.PINECONE_HOST && process.env.GOOGLE_AI_API_KEY) {
+      syncPinecone()
+        .then(() => console.log('✅ Pinecone synced'))
+        .catch(err => console.error('❌ Pinecone sync error (continuing with fallbacks):', err));
+    }
+  } catch (err) {
     console.error('❌ MongoDB connection error:', err);
     process.exit(1);
-  });
+  }
+}
 
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-// Redirect root to /api-docs
-app.get('/', (req, res) => {
-  res.redirect('/api-docs');
-});
-
-// Setup Swagger UI with customized title
-setupSwaggerJson(app); // serves /api-docs/swagger.json
-setupSwaggerUi(app);
-
-// Routes
-app.use('/api/products', productRoutes);
-app.use('/api/checkout', checkoutRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/search', require('./routes/search'));
-app.use('/api/auth', authRoutes);
+if (process.env.NODE_ENV !== 'test') {
+  bootstrap();
+}
 
 module.exports = app;

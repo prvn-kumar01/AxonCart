@@ -1,92 +1,99 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Replace https://your-domain.example.com with your deployed frontend domain before publishing -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>daily</changefreq>
         <priority>1.0</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/shop</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/shop</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>daily</changefreq>
         <priority>0.9</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/support</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/support</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/about</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/about</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.6</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/cart</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/cart</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.4</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/checkout</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/checkout</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.4</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/register</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/register</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.5</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/login</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/login</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.5</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/order-success</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/order-success</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.5</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/order-tracking</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/order-tracking</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.6</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/privacy</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/orders</loc>
+        <lastmod>2026-12-01</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.6</priority>
+    </url>
+    <url>
+        <loc>https://your-domain.example.com/privacy</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>yearly</changefreq>
         <priority>0.5</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/terms</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/terms</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>yearly</changefreq>
         <priority>0.5</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/shipping-returns</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/shipping-returns</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.6</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/forgot-password</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/forgot-password</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.4</priority>
     </url>
     <url>
-        <loc>https://fusion-ecommerce-app.vercel.app/reset-password</loc>
-        <lastmod>2025-10-20</lastmod>
+        <loc>https://your-domain.example.com/reset-password</loc>
+        <lastmod>2026-12-01</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.4</priority>
     </url>

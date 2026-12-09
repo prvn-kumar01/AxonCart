@@ -1,15 +1,13 @@
 openapi: 3.1.0
 info:
-  title: Fusion E-Commerce Backend APIs
+  title: Nexus Electronics Backend APIs
   description: |
-    API documentation for the Fusion E-Commerce backend server. This documentation provides detailed information on all available endpoints for managing products, users, authentication, and more.
+    API documentation for the Nexus Electronics backend server. This documentation provides detailed information on all available endpoints for managing products, users, authentication, and more.
   version: 1.1.0
   contact:
-    email: support@fusion-ecommerce.com
+    email: support@nexuselectronics.io
 servers:
-  - url: https://fusion-electronics-api.vercel.app/
-    description: Production server
-  - url: https://fusion-electronics-api.vercel.app
+  - url: http://localhost:8000
     description: Local development server
 paths:
   /api/auth/register:

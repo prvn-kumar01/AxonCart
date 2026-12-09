@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Box, Container, TextField, Typography, Button, CircularProgress, Paper, IconButton, InputAdornment, Stack } from '@mui/material';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { apiClient } from '../services/apiClient';
 import { useNotifier } from '../context/NotificationProvider';
+import { useAuth } from '../context/AuthContext';
 
 function Login() {
   const [email, setEmail] = useState('');
@@ -11,6 +13,7 @@ function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const { notify } = useNotifier();
+  const { setUserProfile } = useAuth();
 
   const handleLogin = async e => {
     e.preventDefault();
@@ -19,8 +22,8 @@ function Login() {
 
     try {
       const response = await apiClient.post('auth/login', { email, password });
-      const token = response.data.token;
-      localStorage.setItem('MERNEcommerceToken', token);
+      setUserProfile(response?.data?.user || { email });
+      window.dispatchEvent(new Event('nexus-auth-changed'));
       notify({ severity: 'success', message: 'Welcome back! Redirecting…' });
       setTimeout(() => {
         window.location.href = '/';

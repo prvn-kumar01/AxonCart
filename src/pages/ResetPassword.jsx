@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
 import { Box, Container, TextField, Typography, Button, CircularProgress, Paper, IconButton, InputAdornment, Stack } from '@mui/material';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { apiClient } from '../services/apiClient';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useNotifier } from '../context/NotificationProvider';
 
 function ResetPassword() {
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { notify } = useNotifier();
+
+  const [email, setEmail] = useState(location.state?.email || searchParams.get('email') || '');
+  const [token, setToken] = useState(location.state?.token || searchParams.get('token') || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -14,31 +21,27 @@ function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(null);
   const [error, setError] = useState(null);
-  const navigate = useNavigate();
-  const { notify } = useNotifier();
 
   const handleSubmit = async e => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    // Check if password and confirmPassword match
     if (password !== confirmPassword) {
       setError('Passwords do not match');
+      notify({ severity: 'error', message: 'Passwords do not match' });
       setLoading(false);
       return;
     }
 
     try {
-      // Make request to reset password
-      await apiClient.post('auth/reset-password', { email, password });
+      await apiClient.post('auth/reset-password', { email, token, password });
       setSuccess('Password successfully reset. Redirecting to login...');
       notify({ severity: 'success', message: 'Password updated! Sign in with your new credentials.' });
       setTimeout(() => navigate('/login'), 1200);
     } catch (err) {
       if (err.response?.data?.errors) {
-        // Extract and display only the error message(s)
-        const errorMessages = err.response.data.errors.map(error => error.msg).join(', ');
+        const errorMessages = err.response.data.errors.map(errorItem => errorItem.msg).join(', ');
         setError(errorMessages);
         notify({ severity: 'error', message: errorMessages });
       } else {
@@ -51,14 +54,6 @@ function ResetPassword() {
     }
   };
 
-  const handleTogglePasswordVisibility = () => {
-    setShowPassword(prev => !prev);
-  };
-
-  const handleToggleConfirmPasswordVisibility = () => {
-    setShowConfirmPassword(prev => !prev);
-  };
-
   return (
     <Container maxWidth="sm" sx={{ mt: 6, mb: 8 }}>
       <Paper elevation={3} sx={{ p: { xs: 4, md: 5 }, borderRadius: 3 }}>
@@ -67,24 +62,34 @@ function ResetPassword() {
             Reset Password
           </Typography>
           <Typography variant="body2" align="center" color="text.secondary">
-            Create a strong password you haven’t used before.
+            Enter your verification code and choose a strong password.
           </Typography>
         </Stack>
 
         {success && (
-          <Typography variant="body2" color="success" sx={{ display: 'none' }}>
+          <Typography variant="body2" color="success.main" sx={{ mb: 2 }}>
             {success}
           </Typography>
         )}
 
         {error && (
-          <Typography variant="body2" color="error" sx={{ display: 'none' }}>
+          <Typography variant="body2" color="error" sx={{ mb: 2 }}>
             {error}
           </Typography>
         )}
 
         <form onSubmit={handleSubmit}>
-          <TextField label="Email" variant="outlined" fullWidth margin="normal" value={email} onChange={e => setEmail(e.target.value)} required />
+          <TextField label="Email" type="email" variant="outlined" fullWidth margin="normal" value={email} onChange={e => setEmail(e.target.value)} required />
+          <TextField
+            label="Verification Code"
+            variant="outlined"
+            fullWidth
+            margin="normal"
+            value={token}
+            onChange={e => setToken(e.target.value)}
+            placeholder="6-digit reset code"
+            required
+          />
           <TextField
             label="New Password"
             type={showPassword ? 'text' : 'password'}
@@ -97,7 +102,7 @@ function ResetPassword() {
             InputProps={{
               endAdornment: (
                 <InputAdornment position="end">
-                  <IconButton aria-label="toggle password visibility" onClick={handleTogglePasswordVisibility} edge="end">
+                  <IconButton aria-label="toggle password visibility" onClick={() => setShowPassword(prev => !prev)} edge="end">
                     {showPassword ? <VisibilityOff /> : <Visibility />}
                   </IconButton>
                 </InputAdornment>
@@ -116,7 +121,11 @@ function ResetPassword() {
             InputProps={{
               endAdornment: (
                 <InputAdornment position="end">
-                  <IconButton aria-label="toggle confirm password visibility" onClick={handleToggleConfirmPasswordVisibility} edge="end">
+                  <IconButton
+                    aria-label="toggle confirm password visibility"
+                    onClick={() => setShowConfirmPassword(prev => !prev)}
+                    edge="end"
+                  >
                     {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
                   </IconButton>
                 </InputAdornment>

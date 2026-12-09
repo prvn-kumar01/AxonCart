@@ -2,6 +2,7 @@ const Product = require('../models/product');
 const dotenv = require('dotenv');
 const path = require('path');
 const mongoose = require('mongoose');
+const { deriveDeviceIntelligence } = require('../utils/catalogSpecs');
 
 // Sample product data -- to be replaced with actual products
 // ONLY RUN ONCE! DO NOT RUN AFTER RUNNING WEAVIATE SYNC
@@ -550,6 +551,30 @@ const seedDB = async ({ force = false, skipIfExists = true } = {}) => {
   const existingCount = await Product.estimatedDocumentCount();
 
   if (!force && skipIfExists && existingCount > 0) {
+    // Backfill structured specs/role/insights cleanly for any existing records missing them
+    const missingSpecs = await Product.find({
+      $or: [{ deviceRole: { $exists: false } }, { deviceRole: null }, { 'aiInsights.bestFitFor': { $size: 0 } }],
+    }).lean();
+
+    if (missingSpecs.length) {
+      await Promise.all(
+        missingSpecs.map(doc => {
+          const derived = deriveDeviceIntelligence(doc);
+          return Product.updateOne(
+            { _id: doc._id },
+            {
+              $set: {
+                deviceRole: doc.deviceRole || derived.deviceRole,
+                specs: doc.specs?.ecosystem ? doc.specs : derived.specs,
+                aiInsights: doc.aiInsights?.bestFitFor?.length ? doc.aiInsights : derived.aiInsights,
+              },
+            }
+          );
+        })
+      );
+      console.log(`Enriched specs/insights for ${missingSpecs.length} existing products.`);
+    }
+
     console.log(`Products already exist (count=${existingCount}). Skipping seed.`);
     return { seeded: false, skipped: true, existingCount };
   }
@@ -558,7 +583,17 @@ const seedDB = async ({ force = false, skipIfExists = true } = {}) => {
     await Product.deleteMany({});
   }
 
-  const insertedDocs = await Product.insertMany(productSeeds, { ordered: false });
+  const enrichedSeeds = productSeeds.map(item => {
+    const derived = deriveDeviceIntelligence(item);
+    return {
+      ...item,
+      deviceRole: derived.deviceRole,
+      specs: derived.specs,
+      aiInsights: derived.aiInsights,
+    };
+  });
+
+  const insertedDocs = await Product.insertMany(enrichedSeeds, { ordered: false });
   console.log(`Products data seeded successfully! Inserted ${insertedDocs.length} records.`);
 
   return { seeded: true, skipped: false, inserted: insertedDocs.length };

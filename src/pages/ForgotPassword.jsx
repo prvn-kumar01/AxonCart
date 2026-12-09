@@ -17,12 +17,25 @@ function ForgotPassword() {
     setError(null);
 
     try {
-      // Verify email
-      await apiClient.post('auth/verify-email', { email });
-      notify({ severity: 'success', message: 'Email verified! Please set your new password.' });
-      setTimeout(() => navigate('/reset-password'), 400);
+      const { data } = await apiClient.post('auth/forgot-password', { email });
+      notify({
+        severity: 'success',
+        message: data?.devResetToken
+          ? `Verification code generated: ${data.devResetToken}`
+          : 'If an account exists for that email, a verification code has been sent.',
+      });
+      setTimeout(
+        () =>
+          navigate('/reset-password', {
+            state: {
+              email: email.trim().toLowerCase(),
+              token: data?.devResetToken || '',
+            },
+          }),
+        400
+      );
     } catch (err) {
-      const message = err.response?.data?.msg || 'Failed to verify email';
+      const message = err.response?.data?.msg || 'Failed to request password reset';
       setError(message);
       notify({ severity: 'error', message });
     } finally {
@@ -38,12 +51,12 @@ function ForgotPassword() {
             Forgot Password
           </Typography>
           <Typography variant="body2" align="center" color="text.secondary">
-            Enter your email address and we will send you a reset link.
+            Enter your email address and we will issue a 6-digit verification code to reset your password.
           </Typography>
         </Stack>
 
         {error && (
-          <Typography variant="body2" color="error" sx={{ display: 'none' }}>
+          <Typography variant="body2" color="error" sx={{ mb: 2 }}>
             {error}
           </Typography>
         )}
@@ -55,7 +68,7 @@ function ForgotPassword() {
             fullWidth
             margin="normal"
             value={email}
-            type={'email'}
+            type="email"
             onChange={e => setEmail(e.target.value)}
             required
           />
@@ -65,7 +78,7 @@ function ForgotPassword() {
               <CircularProgress />
             ) : (
               <Button type="submit" variant="contained" size="large" fullWidth>
-                Verify Email
+                Send Reset Code
               </Button>
             )}
           </Box>

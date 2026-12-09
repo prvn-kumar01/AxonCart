@@ -3,16 +3,18 @@ version: '3.8'
 services:
   backend:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     ports:
-      - "8080:8080"
+      - "8000:8000"
     environment:
+      - PORT=8000
       - MONGO_URI=mongodb://mongodb:27017/Ecommerce-Products
-      - WEAVIATE_HOST=http://weaviate:8080
-      - WEAVIATE_API_KEY=
+      - REDIS_URL=redis://redis:6379
+      - CORS_ORIGINS=http://localhost:3000
     depends_on:
       - mongodb
-      - weaviate
+      - redis
 
   frontend:
     build:
@@ -29,20 +31,10 @@ services:
     volumes:
       - mongo_data:/data/db
 
-  weaviate:
-    image: cr.weaviate.io/semitechnologies/weaviate:1.24.1
+  redis:
+    image: redis:7-alpine
     ports:
-      - "8081:8080"
-      - "50051:50051"
-    environment:
-      QUERY_DEFAULTS_LIMIT: 25
-      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: 'true'
-      PERSISTENCE_DATA_PATH: '/var/lib/weaviate'
-      DEFAULT_VECTORIZER_MODULE: 'none'
-      CLUSTER_HOSTNAME: 'node1'
-    volumes:
-      - weaviate_data:/var/lib/weaviate
+      - "6379:6379"
 
 volumes:
   mongo_data:
-  weaviate_data:

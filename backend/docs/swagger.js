@@ -8,11 +8,9 @@ const swaggerDefinition = {
     version: '1.1.0',
     description:
       'API documentation for the Nexus E-Commerce backend server. This documentation provides detailed information on all available endpoints for managing products, users, authentication, and more.',
-    termsOfService: 'https://mern-stack-ecommerce-app-nine.vercel.app',
     contact: {
-      name: 'Nexus E-Commerce Website',
-      url: 'https://mern-stack-ecommerce-app-nine.vercel.app',
-      email: 'hoangson091104@gmail.com',
+      name: 'Nexus Electronics Support',
+      email: 'support@nexuselectronics.io',
     },
     license: {
       name: 'MIT License',
@@ -20,14 +18,6 @@ const swaggerDefinition = {
     },
   },
   servers: [
-    {
-      url: 'https://nexus-electronics-api.vercel.app',
-      description: 'Production server',
-    },
-    {
-      url: 'https://mern-stack-ecommerce-app-h5wb.onrender.com',
-      description: 'Production (backup) server',
-    },
     {
       url: 'http://localhost:8000',
       description: 'Development server',

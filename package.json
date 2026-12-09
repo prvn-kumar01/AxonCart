@@ -1,20 +1,10 @@
 {
-  "name": "@hoangsonww/ecommerce-fullstack-website-frontend",
+  "name": "nexus-electronics-frontend",
   "displayName": "Nexus Electronics Website",
   "description": "A fullstack ecommerce website built with React, Node.js, Express, MongoDB, and Material-UI.",
-  "author": "Son Nguyen",
+  "author": "Praveen Kumar",
   "license": "MIT",
   "homepage": "/",
-  "bugs": {
-    "url": "https://github.com/hoangsonww/MERN-Stack-Ecommerce-App/issues"
-  },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/hoangsonww/MERN-Stack-Ecommerce-App.git"
-  },
   "version": "1.1.0",
   "dependencies": {
     "@emotion/react": "^11.11.4",
@@ -24,6 +14,7 @@
     "@pmmmwh/react-refresh-webpack-plugin": "^0.5.15",
     "@react-buddy/ide-toolbox": "^2.4.0",
     "@react-buddy/palette-mui": "^5.0.1",
+    "@sentry/react": "^11.25.0",
     "@stripe/react-stripe-js": "^2.7.1",
     "@stripe/stripe-js": "^3.5.0",
     "@testing-library/jest-dom": "^5.17.0",
@@ -47,12 +38,13 @@
   },
   "private": true,
   "scripts": {
-    "start": "craco start",
-    "build": "craco build",
+    "start": "vite --port 3000",
+    "build": "vite build",
+    "preview": "vite preview",
     "test": "jest --silent",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "eject": "react-scripts eject",
+    "test:e2e": "playwright test",
     "server": "cd backend && npm start",
     "frontend": "npm start",
     "backend": "cd backend && npm start",
@@ -86,12 +78,15 @@
     "@babel/preset-env": "^7.28.0",
     "@babel/preset-react": "^7.27.1",
     "@craco/craco": "^7.1.0",
+    "@playwright/test": "^1.65.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "babel-jest": "^30.0.4",
     "css-loader": "^7.1.2",
     "identity-obj-proxy": "^3.0.0",
     "jest": "^27.5.1",
     "jest-circus": "^30.0.4",
     "style-loader": "^4.0.0",
-    "supertest": "^7.1.1"
+    "supertest": "^7.1.1",
+    "vite": "^8.4.2"
   }
 }

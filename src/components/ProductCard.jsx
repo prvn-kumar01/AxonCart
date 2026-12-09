@@ -10,12 +10,16 @@ import Chip from '@mui/material/Chip';
 import Rating from '@mui/material/Rating';
 import Box from '@mui/material/Box';
 import Tooltip from '@mui/material/Tooltip';
+import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import { useNavigate } from 'react-router-dom';
+import { useCompare } from '../context/CompareContext';
 
 export default function ProductCard({ product, addToCart }) {
   const navigate = useNavigate();
+  const { toggleCompare, isCompared } = useCompare();
 
   const canonicalId = product?._id || product?.id;
+  const compared = isCompared(canonicalId);
   const formattedCategory = product?.category ? product.category.charAt(0).toUpperCase() + product.category.slice(1) : null;
   const ratingValue = typeof product?.rating === 'number' ? product.rating : null;
   const reviewCount = typeof product?.numReviews === 'number' ? product.numReviews : null;
@@ -114,7 +118,7 @@ export default function ProductCard({ product, addToCart }) {
         )}
       </CardContent>
 
-      <CardActions disableSpacing sx={{ justifyContent: 'space-between', px: 2, pb: 2, mt: 'auto' }}>
+      <CardActions disableSpacing sx={{ justifyContent: 'space-between', px: 2, pb: 2, mt: 'auto', flexWrap: 'wrap', gap: 0.75 }}>
         <Button
           size="small"
           variant="contained"
@@ -125,18 +129,34 @@ export default function ProductCard({ product, addToCart }) {
         >
           Add to Cart
         </Button>
-        <Tooltip title="See full specs" arrow>
-          <Button
-            size="small"
-            color="inherit"
-            onClick={event => {
-              event.stopPropagation();
-              handleViewDetails();
-            }}
-          >
-            View Details
-          </Button>
-        </Tooltip>
+        <Stack direction="row" spacing={0.5} alignItems="center">
+          <Tooltip title={compared ? 'Remove from comparison' : 'Compare side-by-side'} arrow>
+            <Button
+              size="small"
+              variant={compared ? 'contained' : 'text'}
+              color={compared ? 'secondary' : 'primary'}
+              startIcon={<CompareArrowsIcon fontSize="small" />}
+              onClick={event => {
+                event.stopPropagation();
+                toggleCompare(product);
+              }}
+            >
+              {compared ? 'Added' : 'Compare'}
+            </Button>
+          </Tooltip>
+          <Tooltip title="See full specs" arrow>
+            <Button
+              size="small"
+              color="inherit"
+              onClick={event => {
+                event.stopPropagation();
+                handleViewDetails();
+              }}
+            >
+              View Details
+            </Button>
+          </Tooltip>
+        </Stack>
       </CardActions>
     </Card>
   );

@@ -14,7 +14,6 @@ import {
   Collapse,
   Container,
   Grid,
-  Link,
   Paper,
   Rating,
   Stack,
@@ -24,11 +23,16 @@ import {
 } from '@mui/material';
 import CloudOffIcon from '@mui/icons-material/CloudOff';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
+import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import { apiClient, withRetry } from '../services/apiClient';
 import { useNotifier } from '../context/NotificationProvider';
+import { useCompare } from '../context/CompareContext';
+import { useGearLocker } from '../context/GearLockerContext';
 
 function SimilarProductsError({ onRetry }) {
   const [showDetails, setShowDetails] = React.useState(false);
@@ -46,18 +50,13 @@ function SimilarProductsError({ onRetry }) {
         '& .MuiAlert-message': { width: '100%' },
       }}
       action={
-        <Stack direction="row" spacing={1}>
-          <Button size="small" startIcon={<RefreshIcon />} onClick={onRetry}>
-            Retry
-          </Button>
-          <Button size="small" component={Link} href="https://weaviate.io" target="_blank" rel="noopener" endIcon={<OpenInNewIcon />}>
-            Docs
-          </Button>
-        </Stack>
+        <Button size="small" startIcon={<RefreshIcon />} onClick={onRetry}>
+          Retry
+        </Button>
       }
     >
       <AlertTitle>Similar products unavailable</AlertTitle>
-      We couldn’t load recommendations right now. This often happens when the vector database is unreachable. Please try again shortly.
+      We couldn’t load recommendations right now. Please try again in a moment.
       <Box sx={{ mt: 1 }}>
         <Button
           size="small"
@@ -86,8 +85,8 @@ function SimilarProductsError({ onRetry }) {
               wordBreak: 'break-word',
             }}
           >
-            Weaviate cluster has been suspended. Please create your own free cluster at https://weaviate.io/developers/weaviate/installation/cloud and update
-            the API URL in <code>.env</code> to restore recommendations.
+            Recommendation service is temporarily unreachable. Configure Pinecone and Gemini keys in backend environment or retry to trigger catalog
+            fallback matching.
           </Paper>
         </Collapse>
       </Box>
@@ -95,7 +94,7 @@ function SimilarProductsError({ onRetry }) {
   );
 }
 
-function ProductDetails({ addToCart }) {
+function ProductDetails({ addToCart, cart = [] }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [product, setProduct] = useState(null);
@@ -114,7 +113,13 @@ function ProductDetails({ addToCart }) {
   const [bundle, setBundle] = useState([]);
   const [bundleLoading, setBundleLoading] = useState(true);
 
+  const [insightsData, setInsightsData] = useState(null);
+  const [compatReport, setCompatReport] = useState(null);
+  const [compatLoading, setCompatLoading] = useState(false);
+
   const { notify } = useNotifier();
+  const { toggleCompare, isCompared } = useCompare();
+  const { gearLocker } = useGearLocker();
 
   const normalizeProduct = useCallback(prod => {
     if (!prod || typeof prod !== 'object') return null;
@@ -201,9 +206,37 @@ function ProductDetails({ addToCart }) {
     }
   }, [id, normalizeProduct]);
 
+  const fetchInsights = useCallback(async () => {
+    if (typeof apiClient.get !== 'function') return;
+    try {
+      const { data } = await apiClient.get(`products/${id}/insights`);
+      setInsightsData(data);
+    } catch (_err) {
+      setInsightsData(null);
+    }
+  }, [id]);
+
+  const checkCompatibility = useCallback(async () => {
+    if (!product?.id) return;
+    setCompatLoading(true);
+    try {
+      const ids = Array.from(new Set([product.id, ...cart.map(c => String(c._id || c.id)).filter(Boolean)]));
+      const { data } = await apiClient.post('ai/compatibility', {
+        productIds: ids,
+        ownedGear: gearLocker,
+      });
+      setCompatReport(data);
+    } catch (err) {
+      notify({ severity: 'error', message: err?.response?.data?.error || 'Could not verify setup compatibility.' });
+    } finally {
+      setCompatLoading(false);
+    }
+  }, [cart, gearLocker, notify, product]);
+
   const fetchProduct = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setCompatReport(null);
     try {
       const { data } = await withRetry(() => apiClient.get(`products/${id}`));
       const normalized = normalizeProduct(data);
@@ -215,6 +248,7 @@ function ProductDetails({ addToCart }) {
       recordVisit(normalized);
       fetchRecommended();
       fetchBundle();
+      fetchInsights();
     } catch (err) {
       console.error('Error fetching product details:', err);
       setProduct(null);
@@ -222,7 +256,7 @@ function ProductDetails({ addToCart }) {
     } finally {
       setLoading(false);
     }
-  }, [fetchRecommended, fetchBundle, id, normalizeProduct, recordVisit]);
+  }, [fetchBundle, fetchInsights, fetchRecommended, id, normalizeProduct, recordVisit]);
 
   useEffect(() => {
     fetchProduct();
@@ -345,12 +379,104 @@ function ProductDetails({ addToCart }) {
               </Typography>
             </Box>
 
-            <Button variant="contained" color="primary" onClick={handleAddToCart} sx={{ mt: 2 }}>
-              Add to Cart
-            </Button>
+            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
+              <Button variant="contained" color="primary" onClick={handleAddToCart}>
+                Add to Cart
+              </Button>
+              <Button
+                variant={isCompared(product.id) ? 'contained' : 'outlined'}
+                color="secondary"
+                startIcon={<CompareArrowsIcon />}
+                onClick={() => toggleCompare(product)}
+              >
+                {isCompared(product.id) ? 'Added to Compare' : 'Compare'}
+              </Button>
+              <Button variant="outlined" startIcon={<VerifiedUserIcon />} onClick={checkCompatibility} disabled={compatLoading}>
+                {compatLoading ? 'Checking…' : 'Check Setup Compatibility'}
+              </Button>
+            </Stack>
           </Grid>
         </Grid>
       </Paper>
+
+      {compatReport && (
+        <Alert severity={compatReport.compatible && !compatReport.duplicates?.length ? 'success' : 'warning'} sx={{ mt: 3, borderRadius: 3 }}>
+          <AlertTitle>{compatReport.advice?.summary || 'Setup Compatibility Check'}</AlertTitle>
+          {(compatReport.warnings || []).map((w, idx) => (
+            <Typography key={`w-${idx}`} variant="body2">
+              • {w}
+            </Typography>
+          ))}
+          {(compatReport.duplicates || []).map((d, idx) => (
+            <Typography key={`d-${idx}`} variant="body2">
+              • {d}
+            </Typography>
+          ))}
+          {compatReport.compatible && !compatReport.duplicates?.length && (
+            <Typography variant="body2">Works cleanly with your current cart and Gear Locker ({gearLocker.length} items).</Typography>
+          )}
+        </Alert>
+      )}
+
+      {(insightsData?.aiInsights || product?.aiInsights) && (
+        <Paper elevation={0} sx={{ p: 3, mt: 4, borderRadius: 3, border: '1px solid rgba(40,116,240,0.2)', bgcolor: 'rgba(40,116,240,0.03)' }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1} sx={{ mb: 2 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <AutoAwesomeIcon color="primary" />
+              <Typography variant="h6" fontWeight={700}>
+                Should You Buy This?
+              </Typography>
+            </Stack>
+            {insightsData?.specs?.ecosystem && (
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                <Chip size="small" label={insightsData.specs.ecosystem} color="primary" variant="outlined" />
+                {(insightsData.specs.ports || []).slice(0, 2).map(port => (
+                  <Chip key={port} size="small" label={port} variant="outlined" />
+                ))}
+              </Stack>
+            )}
+          </Stack>
+
+          <Grid container spacing={2}>
+            <Grid item xs={12} md={6}>
+              <Paper variant="outlined" sx={{ p: 2, height: '100%', borderRadius: 2, borderColor: 'success.light' }}>
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                  <CheckCircleOutlineIcon color="success" fontSize="small" />
+                  <Typography variant="subtitle2" fontWeight={700} color="success.main">
+                    Best Fit For
+                  </Typography>
+                </Stack>
+                {((insightsData?.aiInsights || product.aiInsights).bestFitFor || []).map((line, i) => (
+                  <Typography key={i} variant="body2" sx={{ mb: 0.5 }}>
+                    • {line}
+                  </Typography>
+                ))}
+              </Paper>
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <Paper variant="outlined" sx={{ p: 2, height: '100%', borderRadius: 2, borderColor: 'warning.light' }}>
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                  <WarningAmberIcon color="warning" fontSize="small" />
+                  <Typography variant="subtitle2" fontWeight={700} color="warning.dark">
+                    Skip This If
+                  </Typography>
+                </Stack>
+                {((insightsData?.aiInsights || product.aiInsights).skipIf || []).map((line, i) => (
+                  <Typography key={i} variant="body2" sx={{ mb: 0.5 }}>
+                    • {line}
+                  </Typography>
+                ))}
+              </Paper>
+            </Grid>
+          </Grid>
+
+          {(insightsData?.aiInsights || product.aiInsights).missingInBoxNotes && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+              <strong>Setup Note:</strong> {(insightsData?.aiInsights || product.aiInsights).missingInBoxNotes}
+            </Typography>
+          )}
+        </Paper>
+      )}
 
       {/* Complete the Setup (AI Bundle) */}
       <Box sx={{ mt: 5 }}>
@@ -492,7 +618,10 @@ function ProductDetails({ addToCart }) {
           {product.reviews && product.reviews.length > 0 ? (
             product.reviews.map((r, idx) => (
               <Box key={idx} sx={{ mb: 2 }}>
-                <Typography variant="subtitle2">{r.userName || 'Anonymous'}</Typography>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Typography variant="subtitle2">{r.userName || 'Anonymous'}</Typography>
+                  {r.verifiedPurchase && <Chip size="small" label="Verified Buyer" color="success" variant="outlined" />}
+                </Stack>
                 <Rating value={r.rating} readOnly size="small" />
                 <Typography variant="body2">{r.comment}</Typography>
                 <Typography variant="caption" color="text.secondary">

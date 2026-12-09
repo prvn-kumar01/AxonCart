@@ -2,7 +2,7 @@
 
 _Last updated: May 16, 2025_
 
-This document describes the security vulnerability disclosure process for the **MERN Stack Ecommerce** project. It covers supported versions, reporting guidelines, response commitments, and safe-harbor protections for security researchers.
+This document describes the security vulnerability disclosure process for the **Nexus Electronics** project. It covers supported versions, reporting guidelines, response commitments, and safe-harbor protections for security researchers.
 
 ---
 
@@ -25,16 +25,12 @@ If you discover a security issue in our code or infrastructure, please report it
 1. **Email**:
 
    ```text
-   hoangson091104@gmail.com
+   security@nexuselectronics.io
    ```
 
-2. **PGP Key** (fingerprint):
+2. **Alternative Reporting**:
 
-   ```
-   3F8A 2E4B 9D1C 7A5E 0B9F  1C23 4D56 7890 ABCD 1234
-   ```
-
-   Attach your public key or encrypt your report to avoid eavesdropping.
+   Open a private [GitHub Security Advisory](https://docs.github.com/en/code-security/security-advisories) on the repository if email is unavailable.
 
 3. **What to include**:
 
@@ -70,7 +66,7 @@ We welcome and appreciate good-faith security research. As long as you:
 - Do not degrade the service for other users.
 - Promptly report any issues you find to us.
 
-—you will not face legal action from the MERN Stack Ecommerce team.
+—you will not face legal action from the Nexus Electronics team.
 
 ---
 

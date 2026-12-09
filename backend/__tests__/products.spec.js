@@ -131,6 +131,14 @@ describe('Products API', () => {
       });
     });
 
+    it('400 → rejects invalid rating out of 1..5 bounds', async () => {
+      const res = await request(app)
+        .put('/api/products/z1/rating')
+        .send({ rating: 9 });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/between 1 and 5/i);
+    });
+
     it('404 → product not found', async () => {
       Product.findById.mockResolvedValue(null);
       const res = await request(app)

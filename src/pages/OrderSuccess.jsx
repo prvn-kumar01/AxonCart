@@ -39,6 +39,7 @@ function OrderSuccess() {
   const email = stateMeta.email || fallbackMeta?.email;
   const estimatedDelivery = stateMeta.estimatedDelivery;
   const items = Array.isArray(stateMeta.items) ? stateMeta.items : [];
+  const discountAmount = typeof stateMeta.discountAmount === 'number' ? stateMeta.discountAmount : 0;
   const total = typeof stateMeta.total === 'number' ? stateMeta.total : null;
 
   const formattedETA = formatDate(estimatedDelivery);
@@ -95,6 +96,11 @@ function OrderSuccess() {
               ))}
             </List>
             {typeof total === 'number' && <Divider sx={{ my: 2 }} />}
+            {discountAmount > 0 && (
+              <Typography variant="body2" color="success.main" fontWeight={600} sx={{ mb: 0.5 }}>
+                Setup Bundle Savings: -${discountAmount.toFixed(2)}
+              </Typography>
+            )}
             {typeof total === 'number' && (
               <Typography variant="subtitle2" fontWeight={600}>
                 Order total: ${total.toFixed(2)}

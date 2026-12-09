@@ -1,6 +1,13 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Shop from '../pages/Shop';
+import { apiClient } from '../services/apiClient';
+
+jest.mock('../services/apiClient', () => ({
+  apiClient: {
+    get: jest.fn(),
+  },
+}));
 
 // Mock ProductCard so it doesn’t invoke useNavigate
 jest.mock('../components/ProductCard', () => ({ product }) => <div data-testid="product-card">{product.name}</div>);
@@ -43,5 +50,33 @@ describe('<Shop />', () => {
     // Wait for the new set of cards on page 2 (should be 2)
     const page2Cards = await screen.findAllByTestId('product-card');
     expect(page2Cards).toHaveLength(2);
+  });
+
+  it('fetches paginated results from server when rendered without prop products', async () => {
+    apiClient.get.mockImplementation((url, opts) => {
+      if (url === 'products/categories') {
+        return Promise.resolve({ data: { categories: ['computers', 'electronics'] } });
+      }
+      const requestedPage = opts?.params?.page || 1;
+      return Promise.resolve({
+        data: {
+          products: [{ id: `srv-${requestedPage}`, _id: `srv-${requestedPage}`, name: `ServerPage${requestedPage}Item`, category: 'computers' }],
+          pagination: { page: requestedPage, limit: 6, total: 8, pages: 2 },
+        },
+      });
+    });
+
+    render(<Shop addToCart={() => {}} />);
+
+    expect(await screen.findByText('ServerPage1Item')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /go to page 2/i }));
+
+    await waitFor(() => {
+      expect(apiClient.get).toHaveBeenCalledWith(
+        'products',
+        expect.objectContaining({ params: expect.objectContaining({ page: 2, limit: 6 }) })
+      );
+    });
+    expect(await screen.findByText('ServerPage2Item')).toBeInTheDocument();
   });
 });

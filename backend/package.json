@@ -1,5 +1,5 @@
 {
-  "name": "@hoangsonww/nexus-electronics-backend",
+  "name": "nexus-electronics-backend",
   "displayName": "Nexus Electronics Backend",
   "version": "1.1.1",
   "description": "A backend server for Nexus Electronics - a MERN stack e-commerce website",
@@ -16,6 +16,8 @@
     "weaviate-query": "node scripts/query-weaviate.js",
     "sync-weaviate": "node scripts/sync-weaviate-ids.js",
     "sync-pinecone": "node scripts/sync-pinecone.js",
+    "enrich-specs": "node scripts/enrich-specs.js",
+    "eval:ai": "node scripts/aiGroundingEval.js",
     "faiss-upsert": "node scripts/build-faiss-index.js",
     "faiss-search": "node scripts/search-faiss-index.js"
   },
@@ -27,23 +29,16 @@
     "stripe",
     "ecommerce"
   ],
-  "author": "Son Nguyen",
+  "author": "Praveen Kumar",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/hoangsonww/MERN-Stack-Ecommerce-App.git"
-  },
-  "bugs": {
-    "url": "https://github.com/hoangsonww/MERN-Stack-Ecommerce-App/issues"
-  },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
-  },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
+    "@sentry/node": "^11.25.0",
     "axios": "^1.7.2",
     "bcryptjs": "^2.4.3",
+    "bullmq": "^6.7.13",
     "concurrently": "^9.0.1",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
     "express": "^4.19.2",
@@ -51,12 +46,16 @@
     "faiss-node": "^0.5.1",
     "groq-sdk": "^1.2.1",
     "http-proxy-middleware": "^3.0.0",
+    "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.16.3",
+    "nodemailer": "^10.6.6",
+    "pino": "^10.4.0",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1",
     "weaviate-client": "^3.6.2",
-    "weaviate-ts-client": "^2.2.0"
+    "weaviate-ts-client": "^2.2.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "exit-x": "^0.2.2",

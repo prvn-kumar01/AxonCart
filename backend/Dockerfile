@@ -18,10 +18,11 @@ RUN npm ci -w backend --include-workspace-root=false --omit=dev
 FROM node:18-alpine
 
 # Provide a human-readable description for the image
-LABEL org.opencontainers.image.description="Fusion Electronics Backend – a backend server for Fusion Electronics, a MERN-stack e-commerce website."
+LABEL org.opencontainers.image.description="Nexus Electronics Backend – a backend server for Nexus Electronics, a MERN-stack e-commerce website."
 
 WORKDIR /app
 ENV NODE_ENV=production
+ENV PORT=8000
 
 # Bring in hoisted node_modules (contains backend deps)
 COPY --from=deps /app/node_modules /app/node_modules
@@ -33,7 +34,7 @@ COPY backend/ backend/
 WORKDIR /app/backend
 
 # Expose the port your app listens on
-EXPOSE 3000
+EXPOSE 8000
 
 # Start your app
 CMD ["node", "index.js"]

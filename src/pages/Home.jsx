@@ -12,7 +12,6 @@ import {
   styled,
   Pagination,
   Stack,
-  Link,
   Collapse,
   Chip,
   Divider,
@@ -23,12 +22,12 @@ import {
 } from '@mui/material';
 import Carousel from 'react-material-ui-carousel';
 import ProductCard from '../components/ProductCard';
+import SetupLoadoutBuilder from '../components/SetupLoadoutBuilder';
 import summerSaleImage from '../assets/images/summer-sale.jpg';
 import techGadgetsImage from '../assets/images/tech-gadgets.jpg';
 import trendingFashionImage from '../assets/images/trending-fashion.png';
 import CloudOffIcon from '@mui/icons-material/CloudOff';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
@@ -131,18 +130,13 @@ function RecommendedError({ error, onRetry }) {
         '& .MuiAlert-message': { width: '100%' },
       }}
       action={
-        <Stack direction="row" spacing={1}>
-          <Button size="small" startIcon={<RefreshIcon />} onClick={onRetry}>
-            Retry
-          </Button>
-          <Button size="small" component={Link} href="https://weaviate.io" target="_blank" rel="noopener" endIcon={<OpenInNewIcon />}>
-            Docs
-          </Button>
-        </Stack>
+        <Button size="small" startIcon={<RefreshIcon />} onClick={onRetry}>
+          Retry
+        </Button>
       }
     >
       <AlertTitle>Recommendations unavailable</AlertTitle>
-      We couldn’t load personalized picks right now. This often happens when the vector service is unreachable. Please try again shortly.
+      We couldn’t load personalized picks right now. Please try again shortly.
       <Box sx={{ mt: 1 }}>
         <Button
           size="small"
@@ -171,8 +165,7 @@ function RecommendedError({ error, onRetry }) {
               wordBreak: 'break-word',
             }}
           >
-            Weaviate cluster has been suspended. Please create your own free cluster at https://weaviate.io/developers/weaviate/installation/cloud and update
-            the API URL in <code>.env</code> to restore recommendations.
+            {error?.message || 'Vector recommendation service is temporarily unreachable. Browse products or retry to trigger fallback picks.'}
           </Paper>
         </Collapse>
       </Box>
@@ -496,6 +489,10 @@ function Home({ products, addToCart, error, loading }) {
             ))}
           </Grid>
         )}
+
+        <Box sx={{ mt: 8 }}>
+          <SetupLoadoutBuilder addToCart={addToCart} />
+        </Box>
 
         <Box sx={{ mt: 8 }}>
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={4} alignItems={{ xs: 'flex-start', md: 'center' }} justifyContent="space-between">

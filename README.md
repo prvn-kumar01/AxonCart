@@ -5,9 +5,7 @@ Welcome to **Nexus Electronics**, a **MERN-Stack E-commerce Application**! This 
 It also aims to provide a comprehensive example of building a modern e-commerce platform, covering frontend user interface, backend server logic, database management, and integration with third-party libraries. Let's dive in!
 
 <p align="center">
-  <a href="https://fusion-ecommerce-app.vercel.app/" target="_blank">
-    <img src="docs/logo.png" alt="Nexus Electronics Logo" style="border-radius: 10px" width="35%"/>
-  </a>
+  <img src="docs/logo.png" alt="Nexus Electronics Logo" style="border-radius: 10px" width="35%"/>
 </p>
 
 ## Table of Contents
@@ -137,16 +135,9 @@ The application is designed to be user-friendly and responsive, providing a seam
   </a>
 </p>
 
-## Live Deployment
+## Local & Production Deployment
 
-The application is deployed live on Vercel. You can access it at the following URL: **[Nexus Electronics App](https://fusion-ecommerce-app.vercel.app).**
-
-The **primary** backend server is deployed on Vercel and can be accessed at the following URL: **[Nexus Electronics API](https://fusion-electronics-api.vercel.app/)**.
-
-The **backup** backend server is deployed on Render and can be accessed at the following URL: **[Nexus Electronics API](https://fusion-electronics-api.vercel.app/).**
-
-> [!IMPORTANT]
-> **Note**: The backend server may take a few seconds to wake up if it has been inactive for a while. For your information, it is hosted on the free tier of Render, with 0.1 CPU and 512 MB of memory only, so it may take a bit longer to respond to requests, especially after periods of inactivity.
+Run locally with `npm run dev` (frontend on `http://localhost:3000`, backend API on `http://localhost:8000`) or via Docker (`docker compose up --build`). See `.env.example` and `backend/.env.example` to configure your own deployment URLs, Stripe keys, MongoDB URI, and AI providers.
 
 > [!CAUTION]
 > **Warning**: The vector recommendation pipeline relies on Pinecone's serverless index (free tier). Please make sure your Pinecone project has enough credits and remains active; otherwise, recommendation calls may fall back to heuristic suggestions. You can always run the application locally and provision your own Pinecone and/or Weaviate instances—see [Product Recommendations with Vector Database](#product-recommendations-with-vector-database) for setup details.
@@ -458,8 +449,8 @@ Before running this project, ensure you have the following installed:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/hoangsonww/MERN-Stack-Ecommerce-App.git
-   cd MERN-Stack-Ecommerce-App  # Fix the path if necessary
+   git clone <your-repository-url>
+   cd MERN-Stack-Ecommerce-App
    ```
 
 2. Install project dependencies:
@@ -713,12 +704,12 @@ Contributions to this project are welcome! Here are some ways you can contribute
 
 This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
 
-## Creator
+## Maintainer
 
-Nexus Electronics was created with ❤️ by:
+Nexus Electronics is maintained by:
 
 - **Praveen Kumar** - [prvn-kumar01](https://github.com/prvn-kumar01)
-
+- **Support Email:** [support@nexuselectronics.io](mailto:support@nexuselectronics.io)
 
 ---
 

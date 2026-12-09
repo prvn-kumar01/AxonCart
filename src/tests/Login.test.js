@@ -41,8 +41,8 @@ describe('<Login />', () => {
     expect(pwdInput).toHaveAttribute('type', 'password');
   });
 
-  it('on success stores token and redirects', async () => {
-    apiClient.post.mockResolvedValueOnce({ data: { token: 'abc123' } });
+  it('on success authenticates via HttpOnly cookie flow without writing JWT to localStorage', async () => {
+    apiClient.post.mockResolvedValueOnce({ data: { user: { id: 'u1', email: 'u@e.com', role: 'customer' } } });
 
     render(<Login />);
     fireEvent.change(screen.getByLabelText(/email/i, { selector: 'input' }), {
@@ -52,17 +52,13 @@ describe('<Login />', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
 
-    // wait for the axios call
     await waitFor(() => {
-      expect(apiClient.post).toHaveBeenCalledTimes(1);
+      expect(apiClient.post).toHaveBeenCalledWith('auth/login', { email: 'u@e.com', password: 'secret' });
     });
 
-    // now wait for localStorage to be updated
-    await waitFor(() => {
-      expect(localStorage.getItem('MERNEcommerceToken')).toBe('abc123');
-    });
+    expect(localStorage.getItem('MERNEcommerceToken')).toBeNull();
+    expect(localStorage.getItem('token')).toBeNull();
 
-    // and finally, the redirect
     await waitFor(() => {
       expect(window.location.href).toBe('/');
     });

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Box, Container, TextField, Typography, Button, CircularProgress, Paper, IconButton, InputAdornment, Stack } from '@mui/material';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/apiClient';
 import { useNotifier } from '../context/NotificationProvider';
+import { useAuth } from '../context/AuthContext';
 
 function Register() {
   const [name, setName] = useState('');
@@ -15,6 +17,7 @@ function Register() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const { notify } = useNotifier();
+  const { setUserProfile } = useAuth();
   const navigate = useNavigate();
 
   const handleRegister = async e => {
@@ -31,8 +34,8 @@ function Register() {
 
     try {
       const response = await apiClient.post('auth/register', { name, email, password });
-      const token = response.data.token;
-      localStorage.setItem('token', token);
+      setUserProfile(response?.data?.user || { name, email });
+      window.dispatchEvent(new Event('nexus-auth-changed'));
       notify({ severity: 'success', message: 'Account created! Redirecting you home…' });
       navigate('/', { replace: true });
     } catch (err) {

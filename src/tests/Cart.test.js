@@ -45,4 +45,14 @@ describe('<Cart />', () => {
     fireEvent.click(screen.getByRole('button', { name: /proceed to checkout/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/checkout');
   });
+
+  it('multiplies price by quantity and increments quantity via + button', () => {
+    const items = [{ id: '1', name: 'Widget', price: 10, quantity: 2, stock: 5, image: '' }];
+    const setCart = jest.fn();
+    render(<Cart cart={items} setCart={setCart} />);
+
+    expect(screen.getByText(/Total: \$20\.00/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /increase quantity/i }));
+    expect(setCart).toHaveBeenCalledWith([{ id: '1', name: 'Widget', price: 10, quantity: 3, stock: 5, image: '' }]);
+  });
 });

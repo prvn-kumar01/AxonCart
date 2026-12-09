@@ -88,8 +88,8 @@ describe('<Register />', () => {
     expect(await screen.findByText(/passwords do not match/i)).toBeInTheDocument();
   });
 
-  it('on success stores token & redirects', async () => {
-    apiClient.post.mockResolvedValueOnce({ data: { token: 'tok123' } });
+  it('on success registers via cookie session without writing JWT to localStorage & redirects', async () => {
+    apiClient.post.mockResolvedValueOnce({ data: { user: { id: 'u2', name: 'Bob', email: 'b@c.com', role: 'customer' } } });
 
     render(
       <MemoryRouter>
@@ -108,8 +108,9 @@ describe('<Register />', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /register/i }));
 
-    await waitFor(() => expect(apiClient.post).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(localStorage.getItem('token')).toBe('tok123'));
+    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('auth/register', { name: 'Bob', email: 'b@c.com', password: 'pw' }));
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('MERNEcommerceToken')).toBeNull();
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true }));
   });
 

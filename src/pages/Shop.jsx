@@ -24,20 +24,95 @@ import FilterAltIcon from '@mui/icons-material/FilterAlt';
 import ProductCard from '../components/ProductCard';
 import '../App.css';
 import { useNotifier } from '../context/NotificationProvider';
+import { apiClient } from '../services/apiClient';
 
 const itemsPerPage = 6;
 
-function Shop({ products, addToCart, loading, error }) {
-  const [categoryFilter, setCategoryFilter] = React.useState('all');
+function Shop({ products: propProducts, addToCart, loading: propLoading, error: propError }) {
+  const isControlledByProps = propProducts !== undefined;
+  const [categoryFilter, setCategoryFilter] = React.useState(() => {
+    const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+    const cat = params.get('category');
+    return cat ? cat.charAt(0).toUpperCase() + cat.slice(1) : 'all';
+  });
   const [viewFilter, setViewFilter] = React.useState('all');
   const [page, setPage] = React.useState(1);
   const [animatedCards, setAnimatedCards] = React.useState([]);
   const [sortOption, setSortOption] = React.useState('featured');
+  const [serverProducts, setServerProducts] = React.useState([]);
+  const [serverCategories, setServerCategories] = React.useState([]);
+  const [serverPages, setServerPages] = React.useState(1);
+  const [serverLoading, setServerLoading] = React.useState(!isControlledByProps);
+  const [serverError, setServerError] = React.useState(null);
   const { notify } = useNotifier();
 
   const capitalizeCategory = React.useCallback(category => (category ? category.charAt(0).toUpperCase() + category.slice(1) : ''), []);
 
+  React.useEffect(() => {
+    if (isControlledByProps || typeof apiClient.get !== 'function') return;
+    let active = true;
+    apiClient
+      .get('products/categories')
+      .then(({ data }) => {
+        if (active && Array.isArray(data?.categories)) {
+          setServerCategories(data.categories.map(capitalizeCategory));
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isControlledByProps, capitalizeCategory]);
+
+  React.useEffect(() => {
+    if (isControlledByProps || typeof apiClient.get !== 'function') return;
+    let active = true;
+    setServerLoading(true);
+    setServerError(null);
+
+    apiClient
+      .get('products', {
+        params: {
+          page,
+          limit: itemsPerPage,
+          category: categoryFilter === 'all' ? 'all' : categoryFilter.toLowerCase(),
+          inStock: viewFilter === 'inStock' ? 'true' : undefined,
+          featured: viewFilter === 'featured' ? 'true' : undefined,
+          sort: sortOption,
+        },
+      })
+      .then(({ data }) => {
+        if (!active) return;
+        const list = Array.isArray(data) ? data : data?.products || [];
+        setServerProducts(
+          list.map(p => ({
+            ...p,
+            _id: p._id || p.id,
+            id: p._id || p.id,
+          }))
+        );
+        setServerPages(Math.max(1, Number(data?.pagination?.pages || 1)));
+      })
+      .catch(err => {
+        if (active) setServerError(err);
+      })
+      .finally(() => {
+        if (active) setServerLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isControlledByProps, page, categoryFilter, viewFilter, sortOption]);
+
+  const products = isControlledByProps ? propProducts || [] : serverProducts;
+  const loading = isControlledByProps ? Boolean(propLoading) : serverLoading;
+  const error = isControlledByProps ? propError : serverError;
+
   const uniqueCategories = React.useMemo(() => {
+    if (!isControlledByProps && serverCategories.length > 0) {
+      return Array.from(new Set(serverCategories)).sort();
+    }
     const bucket = new Set();
     products.forEach(product => {
       if (product?.category) {
@@ -45,9 +120,10 @@ function Shop({ products, addToCart, loading, error }) {
       }
     });
     return Array.from(bucket).sort();
-  }, [products, capitalizeCategory]);
+  }, [isControlledByProps, serverCategories, products, capitalizeCategory]);
 
   React.useEffect(() => {
+    if (!isControlledByProps) return;
     const params = new URLSearchParams(window.location.search);
     const categoryParam = params.get('category');
     if (categoryParam) {
@@ -57,9 +133,10 @@ function Shop({ products, addToCart, loading, error }) {
         setPage(1);
       }
     }
-  }, [uniqueCategories, capitalizeCategory]);
+  }, [isControlledByProps, uniqueCategories, capitalizeCategory]);
 
   const filteredProducts = React.useMemo(() => {
+    if (!isControlledByProps) return products;
     const base = categoryFilter === 'all' ? products : products.filter(product => capitalizeCategory(product.category) === categoryFilter);
 
     const sorted = [...base].sort((a, b) => {
@@ -84,12 +161,12 @@ function Shop({ products, addToCart, loading, error }) {
       return sorted.filter(product => product.isFeatured || (product.rating || 0) >= 4.5);
     }
     return sorted;
-  }, [products, categoryFilter, sortOption, viewFilter, capitalizeCategory]);
+  }, [isControlledByProps, products, categoryFilter, sortOption, viewFilter, capitalizeCategory]);
 
-  const pageCount = Math.max(1, Math.ceil(filteredProducts.length / itemsPerPage));
+  const pageCount = isControlledByProps ? Math.max(1, Math.ceil(filteredProducts.length / itemsPerPage)) : serverPages;
   const startIndex = (page - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const productsToShow = filteredProducts.slice(startIndex, endIndex);
+  const productsToShow = isControlledByProps ? filteredProducts.slice(startIndex, endIndex) : filteredProducts;
 
   const handlePageChange = (_event, value) => {
     setPage(value);

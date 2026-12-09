@@ -30,45 +30,53 @@ import SupportAgentIcon from '@mui/icons-material/SupportAgent';
 import LogoutIcon from '@mui/icons-material/Logout';
 import LoginIcon from '@mui/icons-material/Login';
 import PersonAddAltIcon from '@mui/icons-material/PersonAddAlt';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import DevicesOtherIcon from '@mui/icons-material/DevicesOther';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import CloseIcon from '@mui/icons-material/Close';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { debounce } from 'lodash';
 import SearchResults from './SearchResults';
 import { apiClient } from '../services/apiClient';
 import { useNotifier } from '../context/NotificationProvider';
+import { useAuth } from '../context/AuthContext';
 
 const navLinks = [
   { label: 'Home', to: '/', icon: <HomeRoundedIcon fontSize="small" /> },
   { label: 'Shop', to: '/shop', icon: <StorefrontIcon fontSize="small" /> },
+  { label: 'Setup Builder', to: '/setup-builder', icon: <AutoAwesomeIcon fontSize="small" /> },
+  { label: 'Gear Locker', to: '/gear-locker', icon: <DevicesOtherIcon fontSize="small" /> },
   { label: 'About', to: '/about', icon: <InfoOutlinedIcon fontSize="small" /> },
   { label: 'Support', to: '/support', icon: <SupportAgentIcon fontSize="small" /> },
 ];
+
+function readImageAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read selected photo.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 function NavigationBar({ cartItemCount }) {
   const [anchorEl, setAnchorEl] = React.useState(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [searchResults, setSearchResults] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
-  const [isLoggedIn, setIsLoggedIn] = React.useState(false);
   const searchBarRef = React.useRef(null);
   const searchResultsRef = React.useRef(null);
   const mobileSearchFieldRef = React.useRef(null);
+  const visualFileInputRef = React.useRef(null);
   const open = Boolean(anchorEl);
   const location = useLocation();
   const navigate = useNavigate();
   const isMobile = useMediaQuery('(max-width:1200px)');
   const { notify } = useNotifier();
+  const { isAuthenticated: isLoggedIn, isAdmin, logout } = useAuth();
   const [searchModalOpen, setSearchModalOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    const checkToken = () => {
-      const token = localStorage.getItem('MERNEcommerceToken');
-      setIsLoggedIn(Boolean(token));
-    };
-    checkToken();
-    const interval = setInterval(checkToken, 2000);
-    return () => clearInterval(interval);
-  }, []);
 
   const handleClick = event => {
     setAnchorEl(event.currentTarget);
@@ -84,9 +92,39 @@ function NavigationBar({ cartItemCount }) {
     debouncedSearch(value);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('MERNEcommerceToken');
-    setIsLoggedIn(false);
+  const handleVisualSearchFile = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setLoading(true);
+    try {
+      const imageDataUrl = await readImageAsDataUrl(file);
+      const { data } = await apiClient.post('ai/visual-search', {
+        imageDataUrl,
+        prompt: searchQuery.trim(),
+      });
+      const matched = Array.isArray(data?.products) ? data.products : [];
+      setSearchResults(matched);
+      if (data?.intent?.detectedDevice) {
+        setSearchQuery(data.intent.detectedDevice);
+        notify({
+          severity: matched.length ? 'success' : 'info',
+          message: `Visual match: ${data.intent.detectedDevice}${matched.length ? ` (${matched.length} items found)` : ''}`,
+        });
+      }
+    } catch (err) {
+      notify({
+        severity: 'error',
+        message: err?.response?.data?.error || 'Could not run visual gear search right now.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
     notify({ severity: 'success', message: 'Signed out successfully.' });
     navigate('/');
   };
@@ -102,8 +140,16 @@ function NavigationBar({ cartItemCount }) {
         setLoading(true);
         try {
           const response = await apiClient.get('search', { params: { q: query } });
-          setSearchResults(response.data);
-          if (Array.isArray(response.data) && response.data.length === 0) {
+          const primaryResults = Array.isArray(response.data) ? response.data : response.data?.products || [];
+          const fallbackResults = !Array.isArray(response.data) && Array.isArray(response.data?.relaxedAlternatives) ? response.data.relaxedAlternatives : [];
+
+          if (primaryResults.length > 0) {
+            setSearchResults(primaryResults);
+          } else if (fallbackResults.length > 0) {
+            setSearchResults(fallbackResults);
+            notify({ severity: 'info', message: 'No exact match—showing closest popular alternatives.' });
+          } else {
+            setSearchResults([]);
             notify({ severity: 'info', message: 'No products matched your search yet.' });
           }
         } catch (error) {
@@ -253,6 +299,26 @@ function NavigationBar({ cartItemCount }) {
                   <Typography component="span">Cart</Typography>
                 </Badge>
               </MenuItem>
+              {isLoggedIn && (
+                <MenuItem
+                  onClick={() => {
+                    handleClose();
+                    navigate('/orders');
+                  }}
+                >
+                  My Orders
+                </MenuItem>
+              )}
+              {isAdmin && (
+                <MenuItem
+                  onClick={() => {
+                    handleClose();
+                    navigate('/admin');
+                  }}
+                >
+                  Admin Console
+                </MenuItem>
+              )}
               <MenuItem
                 onClick={() => {
                   handleClose();
@@ -306,6 +372,17 @@ function NavigationBar({ cartItemCount }) {
                   }}
                 />
               )}
+              <Tooltip title="Visual gear search (upload photo)" arrow>
+                <IconButton
+                  size="small"
+                  color="inherit"
+                  aria-label="Visual gear search"
+                  onClick={() => visualFileInputRef.current?.click()}
+                  sx={{ color: 'rgba(255,255,255,0.85)', ml: 0.5 }}
+                >
+                  <PhotoCameraIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </form>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ml: 'auto' }}>
               <Stack direction="row" spacing={0.9} alignItems="center">
@@ -334,11 +411,43 @@ function NavigationBar({ cartItemCount }) {
               </Stack>
 
               {isLoggedIn ? (
-                <Tooltip title="Sign out" arrow>
-                  <IconButton color="inherit" size="small" onClick={handleLogout} style={{ color: 'red' }}>
-                    <LogoutIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
+                <>
+                  {isAdmin && (
+                    <Tooltip title="Admin Console" arrow>
+                      <IconButton
+                        component={Link}
+                        to="/admin"
+                        color="inherit"
+                        size="small"
+                        aria-label="Admin Console"
+                        sx={{
+                          bgcolor: location.pathname === '/admin' ? 'rgba(255,255,255,0.25)' : 'transparent',
+                        }}
+                      >
+                        <AdminPanelSettingsIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                  <Tooltip title="My Orders" arrow>
+                    <IconButton
+                      component={Link}
+                      to="/orders"
+                      color="inherit"
+                      size="small"
+                      aria-label="My Orders"
+                      sx={{
+                        bgcolor: location.pathname === '/orders' ? 'rgba(255,255,255,0.25)' : 'transparent',
+                      }}
+                    >
+                      <ReceiptLongIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title="Sign out" arrow>
+                    <IconButton color="inherit" size="small" onClick={handleLogout} style={{ color: 'red' }}>
+                      <LogoutIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                </>
               ) : (
                 <>
                   <Tooltip title="Sign in" arrow>
@@ -385,6 +494,14 @@ function NavigationBar({ cartItemCount }) {
         </Box>
       )}
 
+      <input
+        ref={visualFileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        style={{ display: 'none' }}
+        onChange={handleVisualSearchFile}
+      />
+
       <Dialog open={searchModalOpen} onClose={handleSearchModalClose} fullWidth maxWidth="sm">
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           Search Products
@@ -406,6 +523,13 @@ function NavigationBar({ cartItemCount }) {
                 startAdornment: (
                   <InputAdornment position="start">
                     <SearchIcon sx={{ color: 'text.secondary' }} />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton aria-label="Mobile visual gear search" onClick={() => visualFileInputRef.current?.click()} edge="end">
+                      <PhotoCameraIcon fontSize="small" />
+                    </IconButton>
                   </InputAdornment>
                 ),
               }}

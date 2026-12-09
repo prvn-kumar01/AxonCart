@@ -82,11 +82,24 @@ const StatusEntrySchema = new mongoose.Schema(
 const OrderSchema = new mongoose.Schema(
   {
     orderNumber: { type: String, required: true, unique: true, index: true },
-    email: { type: String, required: true, index: true },
-    name: { type: String, required: true },
-    shippingAddress: { type: String, required: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true, default: null },
+    email: { type: String, required: true, lowercase: true, trim: true, index: true },
+    name: { type: String, required: true, trim: true },
+    shippingAddress: { type: String, required: true, trim: true },
     items: { type: [OrderItemSchema], default: [] },
+    subtotal: { type: Number, min: 0 },
+    discountAmount: { type: Number, default: 0, min: 0 },
+    appliedPromo: { type: String, default: null },
     total: { type: Number, required: true, min: 0 },
+    paymentProvider: { type: String, enum: ['stripe', 'demo'], default: 'demo' },
+    paymentStatus: {
+      type: String,
+      enum: ['pending', 'paid', 'failed', 'refunded', 'demo_authorized'],
+      default: 'demo_authorized',
+    },
+    paymentIntentId: { type: String, sparse: true, index: true },
+    idempotencyKey: { type: String, unique: true, sparse: true, index: true },
+    paymentFailureReason: { type: String },
     statusIndex: { type: Number, default: 0 },
     statusHistory: { type: [StatusEntrySchema], default: [] },
     estimatedDelivery: { type: Date },
@@ -94,15 +107,19 @@ const OrderSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-OrderSchema.methods.advanceStatus = function advanceStatus() {
+OrderSchema.methods.advanceStatus = function advanceStatus(targetCode) {
   if (this.statusIndex >= ORDER_STATUSES.length - 1) {
     return false;
   }
 
-  const remaining = ORDER_STATUSES.length - 1 - this.statusIndex;
-  const maxJump = Math.min(2, remaining);
-  const jump = Math.max(1, Math.floor(Math.random() * (maxJump + 1)));
-  const targetIndex = Math.min(this.statusIndex + jump, ORDER_STATUSES.length - 1);
+  let targetIndex = this.statusIndex + 1;
+  if (targetCode) {
+    const requestedIndex = ORDER_STATUSES.findIndex(status => status.code === targetCode);
+    if (requestedIndex <= this.statusIndex) {
+      return false;
+    }
+    targetIndex = requestedIndex;
+  }
 
   const updates = [];
   for (let i = this.statusIndex + 1; i <= targetIndex; i += 1) {

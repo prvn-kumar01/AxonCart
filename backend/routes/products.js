@@ -2,10 +2,24 @@ require('dotenv').config();
 const express = require('express');
 const router = express.Router();
 const Product = require('../models/product');
+const Order = require('../models/order');
 
 const { queryById: queryPineconeById, queryByVector: queryPineconeByVector, fetchVectors: fetchPineconeVectors } = require('../pineconeClient');
-const { ensureProductSyncedWithPinecone } = require('../services/pineconeSync');
+const { ensureProductSyncedWithPinecone, removeProductFromPinecone } = require('../services/pineconeSync');
 const groqService = require('../services/groqService');
+const { requireAuth, requireAdmin, optionalAuth } = require('../middleware/auth');
+const { createRateLimiter } = require('../middleware/security');
+const { deriveDeviceIntelligence } = require('../utils/catalogSpecs');
+const { enqueueOrRun } = require('../services/queueService');
+
+const BUNDLE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const reviewLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: 'Too many review submissions. Please try again shortly.',
+});
+
+const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const toIdString = value => {
   if (value && typeof value.toString === 'function') return value.toString();
@@ -392,16 +406,194 @@ const pineconeGroupRecommendations = async (products, limit = 10) => {
  */
 router.get('/', async (req, res) => {
   try {
-    const products = await Product.find();
+    const hasPaginationOrFilter =
+      req.query.page !== undefined ||
+      req.query.limit !== undefined ||
+      req.query.category !== undefined ||
+      req.query.inStock !== undefined ||
+      req.query.featured !== undefined ||
+      req.query.sort !== undefined;
 
-    const formattedProducts = products.map(product => ({
-      ...product.toObject(),
-      id: product._id,
-    }));
+    if (!hasPaginationOrFilter) {
+      const products = await Product.find();
+      const formattedProducts = products.map(product => ({
+        ...product.toObject(),
+        id: product._id,
+      }));
+      return res.json(formattedProducts);
+    }
 
-    res.json(formattedProducts);
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 12));
+    const skip = (page - 1) * limit;
+
+    const filter = {};
+    if (req.query.category && req.query.category !== 'all') {
+      filter.category = new RegExp(`^${escapeRegex(String(req.query.category).trim())}$`, 'i');
+    }
+    if (req.query.inStock === 'true') {
+      filter.stock = { $gt: 0 };
+    }
+    if (req.query.featured === 'true') {
+      filter.$or = [{ isFeatured: true }, { rating: { $gte: 4.5 } }];
+    }
+
+    let sortObj = { createdAt: -1 };
+    switch (req.query.sort) {
+      case 'priceLow':
+        sortObj = { price: 1 };
+        break;
+      case 'priceHigh':
+        sortObj = { price: -1 };
+        break;
+      case 'rating':
+        sortObj = { rating: -1, numReviews: -1 };
+        break;
+      default:
+        break;
+    }
+
+    const [products, total] = await Promise.all([
+      Product.find(filter).sort(sortObj).skip(skip).limit(limit).lean(),
+      Product.countDocuments(filter),
+    ]);
+
+    return res.json({
+      products: products.map(p => ({ ...p, id: p._id })),
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) || 0 },
+    });
   } catch (err) {
-    res.status(500).send('Server error');
+    return res.status(500).send('Server error');
+  }
+});
+
+router.get('/categories', async (_req, res) => {
+  try {
+    const rawCategories = await Product.distinct('category');
+    const categories = (rawCategories || [])
+      .map(c => String(c || '').trim())
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b));
+    return res.json({ categories });
+  } catch (_err) {
+    return res.status(500).json({ error: 'Unable to load product categories.' });
+  }
+});
+
+router.post('/validate', async (req, res) => {
+  try {
+    const rawIds = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 50) : [];
+    if (!rawIds.length) return res.json({ products: [] });
+    const docs = await Product.find({ _id: { $in: rawIds } }).select('_id name price stock image category').lean();
+    return res.json({
+      products: docs.map(p => ({ ...p, id: p._id })),
+    });
+  } catch (_err) {
+    return res.status(500).json({ error: 'Unable to validate cart products.' });
+  }
+});
+
+/**
+ * @swagger
+ * /api/products:
+ *   post:
+ *     summary: Create a new product (Admin only)
+ *     tags: [Products]
+ */
+router.post('/', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { name, description, price, category, image, brand, stock } = req.body || {};
+    if (!name || !description || price === undefined || !category || !image) {
+      return res.status(400).json({ error: 'name, description, price, category, and image are required.' });
+    }
+    const numericPrice = Number(price);
+    const numericStock = stock !== undefined ? Number(stock) : 0;
+    if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+      return res.status(400).json({ error: 'price must be a non-negative number.' });
+    }
+    if (!Number.isFinite(numericStock) || numericStock < 0) {
+      return res.status(400).json({ error: 'stock must be a non-negative number.' });
+    }
+
+    const created = await Product.create({
+      name: String(name).trim(),
+      description: String(description).trim(),
+      price: numericPrice,
+      category: String(category).trim().toLowerCase(),
+      image: String(image).trim(),
+      brand: brand ? String(brand).trim() : undefined,
+      stock: Math.floor(numericStock),
+    });
+
+    enqueueOrRun(
+      'vector-sync',
+      'upsert-product',
+      { productId: String(created._id) },
+      () => ensureProductSyncedWithPinecone(created)
+    ).catch(() => null);
+
+    return res.status(201).json({ ...created.toObject(), id: created._id });
+  } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({ error: 'A product with this name already exists.' });
+    }
+    return res.status(500).json({ error: 'Failed to create product.' });
+  }
+});
+
+router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const allowedFields = ['name', 'description', 'price', 'category', 'image', 'brand', 'stock'];
+    const updates = {};
+    for (const field of allowedFields) {
+      if (req.body?.[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    }
+    if (updates.price !== undefined && (!Number.isFinite(Number(updates.price)) || Number(updates.price) < 0)) {
+      return res.status(400).json({ error: 'price must be a non-negative number.' });
+    }
+    if (updates.stock !== undefined && (!Number.isFinite(Number(updates.stock)) || Number(updates.stock) < 0)) {
+      return res.status(400).json({ error: 'stock must be a non-negative number.' });
+    }
+
+    const updated = await Product.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true });
+    if (!updated) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    enqueueOrRun(
+      'vector-sync',
+      'upsert-product',
+      { productId: String(updated._id) },
+      () => ensureProductSyncedWithPinecone(updated)
+    ).catch(() => null);
+    return res.json({ ...updated.toObject(), id: updated._id });
+  } catch (err) {
+    if (err?.name === 'CastError') {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    return res.status(500).json({ error: 'Failed to update product.' });
+  }
+});
+
+router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const deleted = await Product.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    enqueueOrRun(
+      'vector-sync',
+      'delete-product',
+      { productId: String(deleted._id) },
+      () => removeProductFromPinecone(deleted._id)
+    ).catch(() => null);
+    return res.json({ message: 'Product deleted', id: deleted._id });
+  } catch (err) {
+    if (err?.name === 'CastError') {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    return res.status(500).json({ error: 'Failed to delete product.' });
   }
 });
 
@@ -540,6 +732,9 @@ router.get('/:id', async (req, res) => {
     }
     res.json(product);
   } catch (err) {
+    if (err?.name === 'CastError') {
+      return res.status(404).send('Product not found');
+    }
     res.status(500).send('Server error');
   }
 });
@@ -609,9 +804,13 @@ router.get('/category/:category', async (req, res) => {
  *       404:
  *         description: Product not found
  */
-router.put('/:id/rating', async (req, res) => {
+router.put('/:id/rating', reviewLimiter, async (req, res) => {
   try {
-    const { rating } = req.body;
+    const rating = Number(req.body?.rating);
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ error: 'Rating must be a number between 1 and 5.' });
+    }
+
     const product = await Product.findById(req.params.id);
 
     if (!product) {
@@ -630,6 +829,9 @@ router.put('/:id/rating', async (req, res) => {
     await product.save();
     res.json(product);
   } catch (err) {
+    if (err?.name === 'CastError') {
+      return res.status(404).send('Product not found');
+    }
     res.status(500).send('Server error');
   }
 });
@@ -640,39 +842,49 @@ router.put('/:id/rating', async (req, res) => {
  *   post:
  *     summary: Add a review and generate AI summary
  *     tags: [Products]
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               rating:
- *                 type: number
- *               comment:
- *                 type: string
- *               userName:
- *                 type: string
- *     responses:
- *       200:
- *         description: The updated product
  */
-router.post('/:id/reviews', async (req, res) => {
+router.post('/:id/reviews', reviewLimiter, optionalAuth, async (req, res) => {
   try {
-    const { rating, comment, userName } = req.body;
+    const rating = Number(req.body?.rating);
+    const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
+    const userName = typeof req.body?.userName === 'string' ? req.body.userName.trim().slice(0, 80) : '';
+
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ error: 'Rating must be between 1 and 5.' });
+    }
+    if (!comment || comment.length > 1500) {
+      return res.status(400).json({ error: 'Review comment is required and must be under 1500 characters.' });
+    }
+    if (typeof groqService.checkReviewQuality === 'function') {
+      const moderation = groqService.checkReviewQuality(comment);
+      if (!moderation.valid) {
+        return res.status(400).json({ error: moderation.reason });
+      }
+    }
+
     const product = await Product.findById(req.params.id);
 
     if (!product) {
       return res.status(404).send('Product not found');
     }
 
-    const review = { rating, comment, userName: userName || 'Anonymous' };
+    let verifiedPurchase = false;
+    if (req.user?.id) {
+      verifiedPurchase = Boolean(
+        await Order.exists({
+          userId: req.user.id,
+          'items.productId': product._id,
+        }).catch(() => false)
+      );
+    }
+
+    const review = {
+      userId: req.user?.id || undefined,
+      rating,
+      comment,
+      userName: userName || 'Anonymous',
+      verifiedPurchase,
+    };
     product.reviews.push(review);
 
     const newNumReviews = product.reviews.length;
@@ -680,21 +892,35 @@ router.post('/:id/reviews', async (req, res) => {
     product.rating = newRatingSum / newNumReviews;
     product.numReviews = newNumReviews;
 
-    // Save synchronously first
     await product.save();
     res.json(product);
 
-    // Trigger Groq summary asynchronously in background
-    if (product.reviews.length >= 2) { // Summarize if at least 2 reviews
-        groqService.summarizeReviews(product.reviews).then(async (summary) => {
-            if (summary) {
-                product.aiReviewSummary = summary;
-                await product.save();
+    if (product.reviews.length >= 2) {
+      enqueueOrRun(
+        'ai-enrichment',
+        'enrich-product-reviews',
+        { productId: String(product._id) },
+        async () => {
+          const summary = await groqService.summarizeReviews(product.reviews).catch(() => null);
+          if (summary) {
+            await Product.updateOne({ _id: product._id }, { $set: { aiReviewSummary: summary } });
+          }
+          if (typeof groqService.generateProductInsights === 'function') {
+            const { insights } = await groqService.generateProductInsights({ product, reviews: product.reviews }).catch(() => ({}));
+            if (insights) {
+              await Product.updateOne(
+                { _id: product._id },
+                { $set: { aiInsights: { ...insights, updatedAt: new Date() } } }
+              );
             }
-        }).catch(err => console.error("Background summary generation failed:", err));
+          }
+        }
+      ).catch(err => console.error('Background enrichment scheduling failed:', err));
     }
-
   } catch (err) {
+    if (err?.name === 'CastError') {
+      return res.status(404).send('Product not found');
+    }
     console.error(err);
     res.status(500).send('Server error');
   }
@@ -704,47 +930,135 @@ router.post('/:id/reviews', async (req, res) => {
  * @swagger
  * /api/products/{id}/bundle:
  *   get:
- *     summary: Get AI recommended bundle for a product
+ *     summary: Get cached AI-recommended complementary bundle for a product
  *     tags: [Products]
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: A list of products
  */
 router.get('/:id/bundle', async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
     if (!product) return res.status(404).send('Product not found');
 
-    const recommendedCategories = await groqService.recommendBundleCategories(product.name, product.category);
-    if (!recommendedCategories || recommendedCategories.length === 0) {
-        return res.json([]);
+    const hasFreshCache =
+      Array.isArray(product.aiBundleIds) &&
+      product.aiBundleIds.length > 0 &&
+      product.aiBundleUpdatedAt &&
+      Date.now() - new Date(product.aiBundleUpdatedAt).getTime() < BUNDLE_CACHE_TTL_MS;
+
+    if (hasFreshCache) {
+      const cachedProducts = await Product.find({
+        _id: { $in: product.aiBundleIds },
+        stock: { $gt: 0 },
+      }).lean();
+      if (cachedProducts.length > 0) {
+        return res.json(cachedProducts.map(normalizeProduct));
+      }
     }
 
-    const regexCategories = recommendedCategories.map(c => new RegExp(c, 'i'));
-    
-    const bundleProducts = await Product.find({
+    let bundleProducts = [];
+    const recommendedCategories = await groqService.recommendBundleCategories(product.name, product.category);
+    if (recommendedCategories && recommendedCategories.length > 0) {
+      const regexCategories = recommendedCategories.map(c => new RegExp(escapeRegex(c), 'i'));
+      bundleProducts = await Product.find({
         _id: { $ne: product._id },
-        $or: [
-            { category: { $in: regexCategories } },
-            { name: { $in: regexCategories } }
-        ]
-    }).limit(3);
+        stock: { $gt: 0 },
+        $or: [{ category: { $in: regexCategories } }, { name: { $in: regexCategories } }],
+      })
+        .limit(3)
+        .lean();
+    }
 
-    const formatted = bundleProducts.map(p => ({
-      ...p.toObject(),
-      id: p._id,
-    }));
+    if (bundleProducts.length === 0) {
+      bundleProducts = await Product.find({
+        _id: { $ne: product._id },
+        category: { $ne: product.category },
+        stock: { $gt: 0 },
+      })
+        .sort(RANK_SORT)
+        .limit(3)
+        .lean();
+    }
 
-    res.json(formatted);
+    if (bundleProducts.length > 0) {
+      await Product.updateOne(
+        { _id: product._id },
+        {
+          $set: {
+            aiBundleIds: bundleProducts.map(item => item._id),
+            aiBundleUpdatedAt: new Date(),
+          },
+        }
+      ).catch(err => console.warn('Bundle cache update skipped:', err.message));
+    }
+
+    return res.json(bundleProducts.map(normalizeProduct));
   } catch (err) {
+    if (err?.name === 'CastError') {
+      return res.status(404).send('Product not found');
+    }
     console.error(err);
-    res.status(500).send('Server error');
+    return res.status(500).send('Server error');
+  }
+});
+
+/**
+ * @swagger
+ * /api/products/{id}/insights:
+ *   get:
+ *     summary: Get structured specs and "Should You Buy This?" Regret Predictor insights
+ *     tags: [Products]
+ */
+router.get('/:id/insights', async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id).lean();
+    if (!product) return res.status(404).json({ error: 'Product not found' });
+
+    const derived = deriveDeviceIntelligence(product);
+    const hasFreshInsights =
+      product.aiInsights?.bestFitFor?.length &&
+      product.aiInsights?.updatedAt &&
+      Date.now() - new Date(product.aiInsights.updatedAt).getTime() < BUNDLE_CACHE_TTL_MS;
+
+    if (hasFreshInsights) {
+      return res.json({
+        productId: String(product._id),
+        deviceRole: derived.deviceRole,
+        specs: derived.specs,
+        aiInsights: product.aiInsights,
+        usedAi: true,
+      });
+    }
+
+    const { insights, usedAi } =
+      typeof groqService.generateProductInsights === 'function'
+        ? await groqService.generateProductInsights({ product, reviews: product.reviews || [] })
+        : { insights: derived.aiInsights, usedAi: false };
+
+    if (usedAi) {
+      await Product.updateOne(
+        { _id: product._id },
+        {
+          $set: {
+            deviceRole: derived.deviceRole,
+            specs: derived.specs,
+            aiInsights: { ...insights, updatedAt: new Date() },
+          },
+        }
+      ).catch(() => null);
+    }
+
+    return res.json({
+      productId: String(product._id),
+      deviceRole: derived.deviceRole,
+      specs: derived.specs,
+      aiInsights: insights,
+      usedAi,
+    });
+  } catch (err) {
+    if (err?.name === 'CastError') {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    console.error('Error getting product insights:', err);
+    return res.status(500).json({ error: 'Unable to load product buying insights.' });
   }
 });
 

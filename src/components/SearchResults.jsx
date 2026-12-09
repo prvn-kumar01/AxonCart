@@ -50,9 +50,9 @@ function SearchResults({ results, onResultClick, setSearchResults, variant = 'po
                   secondary={
                     <React.Fragment>
                       <Typography sx={{ display: 'inline' }} component="span" variant="body2" color="text.primary">
-                        ${product.price}
+                        ${typeof product.price === 'number' ? product.price.toFixed(2) : product.price}
                       </Typography>
-                      {' - ' + product.description.slice(0, 50) + '...'}
+                      {' - ' + (product.description || '').slice(0, 50) + '...'}
                     </React.Fragment>
                   }
                 />

@@ -2,10 +2,18 @@
 
 # dependencies
 /node_modules
+/backend/node_modules
 /.pnp
 .pnp.js
 /backend/.env
 .env
+
+# production & tooling outputs
+/build
+/dist
+/.vite
+/playwright-report
+/test-results
 
 # testing
 /coverage
