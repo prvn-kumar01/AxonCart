@@ -77,10 +77,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Use Node.js 18
+      - name: Use Node.js 22
         uses: actions/setup-node@v3
         with:
-          node-version: 18
+          node-version: 22
 
       - name: Install Dependencies
         run: npm install
@@ -88,12 +88,12 @@ jobs:
       - name: Run AI Grounding Regression Evals
         run: |
           npm --prefix backend run eval:ai -- --offline
-          npm --prefix backend test -- --testPathPattern=aiGroundingEval --watchAll=false
+          npm --prefix backend test -- --testPathPatterns=aiGroundingEval --watchAll=false
 
       - name: Build & Install Playwright E2E
         run: |
           npm run build
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
           npm run test:e2e
 
   complete:

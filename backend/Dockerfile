@@ -1,5 +1,5 @@
 # --- 1) Deps stage: install only backend workspace using the ROOT lockfile ---
-FROM node:18-alpine AS deps
+FROM node:22-alpine AS deps
 
 WORKDIR /app
 
@@ -15,7 +15,7 @@ RUN npm ci -w backend --include-workspace-root=false --omit=dev
 
 
 # --- 2) Runtime stage ---
-FROM node:18-alpine
+FROM node:22-alpine
 
 # Provide a human-readable description for the image
 LABEL org.opencontainers.image.description="Nexus Electronics Backend – a backend server for Nexus Electronics, a MERN-stack e-commerce website."

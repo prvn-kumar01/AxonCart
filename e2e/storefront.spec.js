@@ -59,6 +59,22 @@ test.describe('Nexus Electronics Storefront E2E Flow', () => {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ gearLocker: [] }) })
     );
 
+    await page.route('**/api/products/validate', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ products: sampleProducts }),
+      })
+    );
+
+    await page.route('**/api/ai/telemetry', route =>
+      route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ recorded: true }),
+      })
+    );
+
     await page.route('**/api/ai/loadout', route =>
       route.fulfill({
         status: 200,
@@ -134,12 +150,12 @@ test.describe('Nexus Electronics Storefront E2E Flow', () => {
     );
 
     await page.goto('/');
-    await expect(page.getByText(/Build My Complete Tech Setup/i)).toBeVisible();
-    await page.getByRole('button', { name: /Assemble Setup/i }).click();
-    await expect(page.getByRole('button', { name: /Add Full Setup to Cart/i })).toBeVisible();
-    await page.getByRole('button', { name: /Add Full Setup to Cart/i }).click();
+    await expect(page.getByText(/AI Prompt-to-Loadout Builder/i)).toBeVisible();
+    await page.getByRole('button', { name: /Build Setup/i }).click();
+    await expect(page.getByRole('button', { name: /Add Full Setup/i })).toBeVisible();
+    await page.getByRole('button', { name: /Add Full Setup/i }).click();
 
-    await page.goto('/cart');
+    await page.getByRole('link', { name: /View cart/i }).click();
     await expect(page.getByText(/Setup Bundle Unlocked/i)).toBeVisible();
     await page.getByRole('button', { name: /Proceed to Checkout/i }).click();
 
