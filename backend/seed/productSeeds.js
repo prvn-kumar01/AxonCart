@@ -67,7 +67,8 @@ const productSeeds = [
     description: 'Stay connected and healthy with the latest Apple Watch.',
     price: 399,
     category: 'electronics',
-    image: 'https://akbroshop.com/wp-content/uploads/2022/08/hinh-aw-s7-xanh.jpg',
+    image:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Apple_Watch_Series_7%3B_January_2022_%2801%29.jpg/960px-Apple_Watch_Series_7%3B_January_2022_%2801%29.jpg',
     brand: 'Apple',
     stock: 100,
   },
@@ -76,7 +77,7 @@ const productSeeds = [
     description: 'Powerful laptop with stunning 4K display.',
     price: 1799,
     category: 'computers',
-    image: 'https://astringo-rugged.com/wp-content/uploads/2021/12/XPS-9510a.jpg',
+    image: 'https://i.dell.com/assetlink/img/global/laptop-xps-dx16263-gy-gallery-1-dl12v3lo-large.png?wid=800',
     brand: 'Dell',
     stock: 20,
   },
@@ -550,7 +551,7 @@ const productSeeds = [
     description: 'Compact 100W Power Delivery GaN wall charger powering MacBooks, laptops, tablets, and phones simultaneously.',
     price: 69,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/51w2v4w5SXL._AC_SL1500_.jpg',
+    image: 'https://cdn.shopify.com/s/files/1/0743/7769/1325/files/A2145111_TD01_V11.png?v=1778667781&width=800',
     brand: 'Anker',
     stock: 60,
     specs: {
@@ -566,7 +567,7 @@ const productSeeds = [
     description: '18-port desktop Thunderbolt 4 dock with 98W host charging, dual 4K display support, 2.5Gb Ethernet, and SD UHS-II reader.',
     price: 349,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/61w+9P1s1YL._AC_SL1500_.jpg',
+    image: 'https://www.caldigit.com/wp-content/uploads/2021/12/TS4_Thunderbolt-4-Dock_S2V1_D_1920px_Updated-768x432.jpg',
     brand: 'CalDigit',
     stock: 25,
     specs: {
@@ -582,7 +583,7 @@ const productSeeds = [
     description: 'Slim aluminum travel USB-C hub with 4K HDMI, 100W PD pass-through, dual USB-A 3.0, and SD/microSD slots.',
     price: 39,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/61W2X8gM0LL._AC_SL1500_.jpg',
+    image: 'https://cdn.shopify.com/s/files/1/0493/9834/9974/files/61thMtrP5rL.png?v=1723458964&width=800',
     brand: 'Anker',
     stock: 80,
     specs: {
@@ -598,7 +599,8 @@ const productSeeds = [
     description: '27-inch IPS Black 4K UHD monitor with 90W USB-C single-cable power delivery, ergonomic stand, and built-in Ethernet.',
     price: 549,
     category: 'electronics',
-    image: 'https://m.media-amazon.com/images/I/71fF34v9B6L._AC_SL1500_.jpg',
+    image:
+      'https://i.dell.com/is/image/DellContent/content/dam/ss2/product-images/dell-client-products/peripherals/monitors/u-series/u2723qe/spi/ng/monitor-u2723qe-campaign-hero-504x350-ng.psd?fmt=jpg&wid=504&hei=350',
     brand: 'Dell',
     stock: 18,
     specs: {
@@ -615,7 +617,8 @@ const productSeeds = [
     description: 'Compact 75% hot-swappable QMK/VIA mechanical keyboard with Bluetooth 5.1 multi-host switching for Mac and Windows.',
     price: 99,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/61y+P8c7V6L._AC_SL1500_.jpg',
+    image:
+      'https://cdn.shopify.com/s/files/1/0059/0630/1017/products/Keychron-K2-Pro-QMK-VIA-custom-mechanical-keyboard-75-percent-layout-Mac-Windows-Linux-hot-swappable-Keychron-K-Pro-switch-red-ISO-UK-layout.jpg?v=1679283614&width=800',
     brand: 'Keychron',
     stock: 45,
     specs: {
@@ -647,7 +650,8 @@ const productSeeds = [
     description: 'Rugged IP65 water-resistant external USB 3.2 Gen 2 SSD delivering 1,050 MB/s read/write speeds for 4K video and backups.',
     price: 169,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/61H6n2k5kBL._AC_SL1500_.jpg',
+    image:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/SAMSUNG_PROTABLE_SSD_T7_SHIELD_4TB_FRONT_SIDE.jpg/960px-SAMSUNG_PROTABLE_SSD_T7_SHIELD_4TB_FRONT_SIDE.jpg',
     brand: 'Samsung',
     stock: 40,
     specs: {
@@ -663,7 +667,7 @@ const productSeeds = [
     description: 'Broadcast-grade dynamic vocal microphone with built-in USB-C interface, headphone monitoring, and Voice Isolation Technology.',
     price: 249,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/71fS82wJURL._AC_SL1500_.jpg',
+    image: 'https://products.shureweb.eu/shure_product_db/product_main_images/files/0a5/4f1/be-/setcard/fe71d068e73acc951e1c9a0458a7093c.jpeg',
     brand: 'Shure',
     stock: 22,
     specs: {
@@ -679,7 +683,7 @@ const productSeeds = [
     description: '4K HDR desktop webcam with RightLight 3 auto-exposure, dual noise-canceling mics, and USB-C streaming compatibility.',
     price: 159,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/615eK6L9v8L._AC_SL1500_.jpg',
+    image: 'https://resource.logitech.com/w_800,q_auto,f_png/content/dam/logitech/en/products/webcams/brio/gallery/brio-gallery-1.png',
     brand: 'Logitech',
     stock: 30,
     specs: {
@@ -695,7 +699,7 @@ const productSeeds = [
     description: 'Solid single-piece anodized aluminum stand elevating laptops by 5.9 inches for posture alignment and passive cooling.',
     price: 49,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/61D0S0M1fVL._AC_SL1500_.jpg',
+    image: 'https://raindesigninc.com/cdn/shop/files/mstand_silver_main_918a94f9-3c57-4ccf-a124-256be144a08b.jpg?v=1722881328&width=800',
     brand: 'Rain Design',
     stock: 50,
     specs: {
@@ -711,7 +715,8 @@ const productSeeds = [
     description: '2-meter double-braided USB-C to USB-C Power Delivery cable certified up to 240W charging and fast data sync.',
     price: 29,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/61bL4fH6xWL._AC_SL1500_.jpg',
+    image:
+      'https://www.belkin.com/dw/image/v2/BGBH_PRD/on/demandware.static/-/Sites-master-product-catalog-blk/default/dw44bc19a9/images/hi-res/8/72d36e13ac8bd374_CAB011bt2MBK-boostcharge-pro-flex-usbc-to-usbc-cable-60w-resized-webgg01-6000x6000-us__lz__en_US.jpg',
     brand: 'Belkin',
     stock: 100,
     specs: { ecosystem: 'Universal USB-C', wattage: 240, ports: ['USB-C to USB-C'], connectivity: ['USB-C PD 3.1'], compatibilityTags: ['usb-c', 'charging'] },
@@ -721,7 +726,7 @@ const productSeeds = [
     description: 'AI voice-enhancing USB-C and Bluetooth conference speakerphone with 360-degree microphone array and 24h battery.',
     price: 119,
     category: 'accessories',
-    image: 'https://m.media-amazon.com/images/I/61fY1qE9JNL._AC_SL1500_.jpg',
+    image: 'https://cdn.shopify.com/s/files/1/0516/3761/6830/files/A3301.png?v=1772274235&width=800',
     brand: 'Anker',
     stock: 35,
     specs: {
@@ -734,10 +739,36 @@ const productSeeds = [
   },
 ];
 
+const RETIRED_SEED_IMAGES = [
+  'https://akbroshop.com/wp-content/uploads/2022/08/hinh-aw-s7-xanh.jpg',
+  'https://astringo-rugged.com/wp-content/uploads/2021/12/XPS-9510a.jpg',
+  'https://m.media-amazon.com/images/I/51w2v4w5SXL._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/61w+9P1s1YL._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/61W2X8gM0LL._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/71fF34v9B6L._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/61y+P8c7V6L._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/61H6n2k5kBL._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/71fS82wJURL._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/615eK6L9v8L._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/61D0S0M1fVL._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/61bL4fH6xWL._AC_SL1500_.jpg',
+  'https://m.media-amazon.com/images/I/61fY1qE9JNL._AC_SL1500_.jpg',
+];
+
 const seedDB = async ({ force = false, skipIfExists = true } = {}) => {
   const existingCount = await Product.estimatedDocumentCount();
 
   if (!force && skipIfExists && existingCount > 0) {
+    const seedImageByName = new Map(productSeeds.map(item => [item.name, item.image]));
+    const brokenImageDocs = await Product.find({ image: { $in: RETIRED_SEED_IMAGES } }, 'name image').lean();
+    if (brokenImageDocs.length) {
+      await Promise.all(
+        brokenImageDocs
+          .filter(doc => seedImageByName.has(doc.name))
+          .map(doc => Product.updateOne({ _id: doc._id }, { $set: { image: seedImageByName.get(doc.name) } }))
+      );
+      console.log(`Updated ${brokenImageDocs.length} retired seed product images.`);
+    }
     // Backfill structured specs/role/insights cleanly for any existing records missing them
     const missingSpecs = await Product.find({
       $or: [{ deviceRole: { $exists: false } }, { deviceRole: null }, { 'aiInsights.bestFitFor': { $size: 0 } }],

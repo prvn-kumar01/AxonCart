@@ -32,6 +32,7 @@ import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import { apiClient, withRetry } from '../services/apiClient';
 import { useNotifier } from '../context/NotificationProvider';
 import { useCompare } from '../context/CompareContext';
+import { PRODUCT_IMAGE_FALLBACK, handleProductImageError } from '../utils/productImage';
 import { useGearLocker } from '../context/GearLockerContext';
 
 function SimilarProductsError({ onRetry }) {
@@ -335,7 +336,13 @@ function ProductDetails({ addToCart, cart = [] }) {
       <Paper elevation={3} sx={{ p: 3 }}>
         <Grid container spacing={3}>
           <Grid item xs={12} md={6}>
-            <img src={product.image} alt={product.name} style={{ width: '100%', maxHeight: '400px', objectFit: 'contain' }} />
+            <img
+              src={product.image || PRODUCT_IMAGE_FALLBACK}
+              alt={product.name}
+              referrerPolicy="no-referrer"
+              onError={handleProductImageError}
+              style={{ width: '100%', maxHeight: '400px', objectFit: 'contain' }}
+            />
           </Grid>
 
           <Grid item xs={12} md={6}>
@@ -503,7 +510,15 @@ function ProductDetails({ addToCart, cart = [] }) {
               <Grid item xs={12} sm={4} key={b.id}>
                 <Card elevation={2} sx={{ height: '100%' }}>
                   <CardActionArea onClick={() => navigate(`/product/${b.id}`)}>
-                    <CardMedia component="img" height="120" image={b.image} alt={b.name} sx={{ objectFit: 'contain', p: 1 }} />
+                    <CardMedia
+                      component="img"
+                      height="120"
+                      image={b.image || PRODUCT_IMAGE_FALLBACK}
+                      alt={b.name}
+                      referrerPolicy="no-referrer"
+                      onError={handleProductImageError}
+                      sx={{ objectFit: 'contain', p: 1 }}
+                    />
                     <CardContent>
                       <Typography variant="subtitle2" gutterBottom noWrap>
                         {b.name}
@@ -544,7 +559,15 @@ function ProductDetails({ addToCart, cart = [] }) {
               <Grid item xs={12} sm={6} md={4} key={rec.id}>
                 <Card elevation={4} sx={{ height: '100%' }}>
                   <CardActionArea onClick={() => navigate(`/product/${rec.id}`)}>
-                    <CardMedia component="img" height="160" image={rec.image} alt={rec.name} sx={{ objectFit: 'contain', p: 2 }} />
+                    <CardMedia
+                      component="img"
+                      height="160"
+                      image={rec.image || PRODUCT_IMAGE_FALLBACK}
+                      alt={rec.name}
+                      referrerPolicy="no-referrer"
+                      onError={handleProductImageError}
+                      sx={{ objectFit: 'contain', p: 2 }}
+                    />
                     <CardContent>
                       <Typography variant="subtitle1" gutterBottom noWrap>
                         {rec.name}

@@ -13,6 +13,7 @@ import Tooltip from '@mui/material/Tooltip';
 import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import { useNavigate } from 'react-router-dom';
 import { useCompare } from '../context/CompareContext';
+import { PRODUCT_IMAGE_FALLBACK, handleProductImageError } from '../utils/productImage';
 
 export default function ProductCard({ product, addToCart }) {
   const navigate = useNavigate();
@@ -57,8 +58,10 @@ export default function ProductCard({ product, addToCart }) {
         <CardMedia
           component="img"
           alt={product.name}
-          src={product.image}
+          src={product.image || PRODUCT_IMAGE_FALLBACK}
           loading="eager"
+          referrerPolicy="no-referrer"
+          onError={handleProductImageError}
           sx={{
             position: 'absolute',
             top: 0,
