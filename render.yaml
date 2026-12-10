@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: axoncart
+    runtime: docker
+    plan: free
+    dockerfilePath: ./render.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_FRONTEND_DIST
+        value: "true"
+      - key: QUEUE_MODE
+        value: inline
+      - key: AI_PROVIDER
+        value: groq
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: REDIS_URL
+        value: ""
+      - key: GOOGLE_AI_API_KEY
+        value: ""
+      - key: PINECONE_API_KEY
+        value: ""
+      - key: PINECONE_HOST
+        value: ""
+      - key: PINECONE_INDEX
+        value: ""
+      - key: LANGFUSE_PUBLIC_KEY
+        value: ""
+      - key: LANGFUSE_SECRET_KEY
+        value: ""
+      - key: SENTRY_DSN
+        value: ""

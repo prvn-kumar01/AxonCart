@@ -38,9 +38,11 @@ app.use(requestContextMiddleware);
 app.use(securityHeaders);
 app.use(cookieParser());
 
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173')
+const baseOrigins = process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173';
+const rawOrigins = process.env.RENDER_EXTERNAL_URL ? `${baseOrigins},${process.env.RENDER_EXTERNAL_URL}` : baseOrigins;
+const allowedOrigins = rawOrigins
   .split(',')
-  .map(origin => origin.trim())
+  .map(origin => origin.trim().replace(/\/$/, ''))
   .filter(Boolean);
 
 app.use(

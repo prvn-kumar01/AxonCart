@@ -1,0 +1,17 @@
+node_modules
+backend/node_modules
+.git
+.gitignore
+.idea
+dist
+build
+coverage
+playwright-report
+test-results
+.env
+.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!backend/.env.example
+*.log

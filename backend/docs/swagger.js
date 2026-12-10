@@ -18,6 +18,10 @@ const swaggerDefinition = {
     },
   },
   servers: [
+    ...(process.env.RENDER_EXTERNAL_URL ? [{ url: process.env.RENDER_EXTERNAL_URL, description: 'Live Render Deployment' }] : []),
+    ...(process.env.RENDER_EXTERNAL_URL
+      ? [{ url: process.env.RENDER_EXTERNAL_URL, description: 'Live Render Deployment' }]
+      : []),
     {
       url: 'http://localhost:8000',
       description: 'Development server',
