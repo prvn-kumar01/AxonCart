@@ -4,9 +4,13 @@ Welcome to **AxonCart: Agentic AI Commerce Platform** — a full-stack MERN + Ap
 
 Instead of operating as a basic CRUD storefront or unconstrained chatbot wrapper, AxonCart combines **2-pass Planner → Critic → Refiner setup engineering**, **Llama 4 Vision multimodal desk audits**, **Groq Whisper voice search**, **multi-persona expert product debates**, **server-authoritative Stripe/Demo checkout with atomic inventory locks**, and **CI-gated anti-hallucination benchmarks**.
 
-
+> [!NOTE]
+> **Live Production Deployment:** **[https://axoncart.onrender.com](https://axoncart.onrender.com)**  
+> Quick links: [Storefront](https://axoncart.onrender.com) · [Setup Architect](https://axoncart.onrender.com/setup-builder) · [Desk Photo AI Audit](https://axoncart.onrender.com/workspace-audit) · [Gear Locker](https://axoncart.onrender.com/gear-locker) · [Swagger API Docs](https://axoncart.onrender.com/api-docs) · [Health Check](https://axoncart.onrender.com/api/health)  
+> *(Hosted on Render Free Tier — the first request after 15 minutes of inactivity may take ~30–50 seconds for container cold start.)*
 
 <p align="center">
+  <a href="https://axoncart.onrender.com"><img src="https://img.shields.io/badge/Live%20Demo-axoncart.onrender.com-2874F0?logo=render&logoColor=white" alt="Live Demo" /></a>
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18.x-61DAFB?logo=react&logoColor=white" alt="React" /></a>
   <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-8.x-646CFF?logo=vite&logoColor=white" alt="Vite" /></a>
   <a href="https://mui.com/"><img src="https://img.shields.io/badge/Material--UI-5.x-007FFF?logo=mui&logoColor=white" alt="MUI" /></a>
@@ -27,7 +31,7 @@ Instead of operating as a basic CRUD storefront or unconstrained chatbot wrapper
 
 ## Table of Contents
 
-1. [Documentation Hub](#documentation-hub)
+1. [Live Deployment & Documentation Hub](#documentation-hub)
 2. [Applied AI & Storefront Features](#applied-ai--storefront-features)
 3. [Complete Technology Stack](#complete-technology-stack)
 4. [Quick Start (Local & Docker)](#quick-start-local--docker)
@@ -44,8 +48,9 @@ Instead of operating as a basic CRUD storefront or unconstrained chatbot wrapper
 
 | Guide | Purpose |
 | :--- | :--- |
-| **[PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md)** | Complete architecture, Mermaid workflows, database schemas, and full API reference |
-| **[DEPLOYMENT_FREE_TIER.md](DEPLOYMENT_FREE_TIER.md)** | Zero-cost (`$0`) cloud deployment blueprint (Render + Vercel + Atlas M0 + Upstash Redis + Pinecone Starter + Langfuse) |
+| **[Live App](https://axoncart.onrender.com)** | Unified single-origin Render production deployment (Vite SPA + Express SSE API + MongoDB Atlas) |
+| **[PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md)** | Complete architecture, Mermaid workflows, AI resilience, database schemas, and full API reference |
+| **[DEPLOYMENT_FREE_TIER.md](DEPLOYMENT_FREE_TIER.md)** | Zero-cost (`$0`) cloud deployment blueprint (Render + MongoDB Atlas M0 + Upstash Redis + Pinecone Starter + Langfuse) |
 | **[SECURITY.md](SECURITY.md)** | Security controls: magic-byte upload checks, prompt-injection defense, CSRF origin guard, atomic checkout locking |
 | **[eval/REPORT.md](eval/REPORT.md)** | Measured Recall@5, MRR, and nDCG@10 retrieval benchmark across 160 golden queries |
 | **[loadtest/README.md](loadtest/README.md)** | `k6` load testing & 100-way oversell concurrency suite (`AI_PROVIDER=mock`) |
@@ -115,6 +120,9 @@ npm --prefix backend run seed
 # 4. Run frontend (http://localhost:3000) & backend API (http://localhost:8000) together
 npm run dev
 ```
+
+### Live Production Deploy (Render Blueprint)
+Hosted live at **[https://axoncart.onrender.com](https://axoncart.onrender.com)** via unified single-origin [render.yaml](render.yaml) + [render.Dockerfile](render.Dockerfile) (`SERVE_FRONTEND_DIST=true`, `QUEUE_MODE=inline`). See [DEPLOYMENT_FREE_TIER.md](DEPLOYMENT_FREE_TIER.md) to deploy your own `$0` instance with MongoDB Atlas M0.
 
 ### Run via Docker Compose
 ```bash
@@ -199,7 +207,7 @@ npm run test:e2e
 
 ## API Documentation & CI/CD
 
-- **Swagger UI:** `http://localhost:8000/api-docs` (`/api-docs/swagger.json`) and root [openapi.yaml](openapi.yaml)
+- **Live Swagger UI:** [https://axoncart.onrender.com/api-docs](https://axoncart.onrender.com/api-docs) · **Local Swagger UI:** `http://localhost:8000/api-docs` (`/api-docs/swagger.json`) and root [openapi.yaml](openapi.yaml)
 - **GitHub Actions ([ci.yml](.github/workflows/ci.yml)):** Automatically runs formatting, multi-OS backend tests (`ubuntu`, `windows`, `macos`), Node 18/20 frontend tests, offline AI grounding + 160-query retrieval evals, Playwright E2E, and builds/pushes Docker images to `ghcr.io` on pushes to `main`/`master`.
 
 ---
