@@ -1,17 +1,13 @@
-# --- 1) Deps stage: install only backend workspace using the ROOT lockfile ---
+# --- 1) Deps stage: install only backend production dependencies ---
 FROM node:22-alpine AS deps
 
-WORKDIR /app
+WORKDIR /app/backend
 
-# Copy root manifests (workspaces + lock live at repo root)
-COPY package.json package-lock.json ./
+# Copy backend manifest & lockfile (keeps all deps local to /app/backend/node_modules)
+COPY backend/package.json backend/package-lock.json ./
 
-# Copy backend manifest so npm can resolve that workspace
-COPY backend/package.json backend/package.json
-
-# Install ONLY the backend workspace using the root lockfile
-# (omit devDependencies for a lean runtime)
-RUN npm ci -w backend --include-workspace-root=false --omit=dev
+# Install ONLY production dependencies cleanly inside backend
+RUN npm ci --omit=dev
 
 
 # --- 2) Runtime stage ---
@@ -24,11 +20,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8000
 
-# Bring in hoisted node_modules (contains backend deps)
-COPY --from=deps /app/node_modules /app/node_modules
-
-# Copy backend sources
+# Copy backend sources and production dependencies
 COPY backend/ backend/
+COPY --from=deps /app/backend/node_modules /app/backend/node_modules
 
 # Run from backend folder
 WORKDIR /app/backend
