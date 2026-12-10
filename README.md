@@ -4,9 +4,7 @@ Welcome to **AxonCart: Agentic AI Commerce Platform** — a full-stack MERN + Ap
 
 Instead of operating as a basic CRUD storefront or unconstrained chatbot wrapper, AxonCart combines **2-pass Planner → Critic → Refiner setup engineering**, **Llama 4 Vision multimodal desk audits**, **Groq Whisper voice search**, **multi-persona expert product debates**, **server-authoritative Stripe/Demo checkout with atomic inventory locks**, and **CI-gated anti-hallucination benchmarks**.
 
-<p align="center">
-  <img src="docs/logo.png" alt="AxonCart Logo" style="border-radius: 10px" width="35%"/>
-</p>
+
 
 <p align="center">
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18.x-61DAFB?logo=react&logoColor=white" alt="React" /></a>
