@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
 const express = require('express');
@@ -19,9 +20,10 @@ const aiRoutes = require('./routes/ai');
 const adminRoutes = require('./routes/admin');
 const { router: webhookRoutes } = require('./routes/webhooks');
 const { setupSwaggerUi, setupSwaggerJson } = require('./docs/swagger');
-const { securityHeaders, createRateLimiter } = require('./middleware/security');
+const { securityHeaders, createRateLimiter, csrfOriginCheck } = require('./middleware/security');
 const { isRedisReady } = require('./services/redisClient');
-const { startQueueWorkers } = require('./services/queueService');
+const { startQueueWorkers, getQueueMode } = require('./services/queueService');
+const { requestContextMiddleware, getRouteMetricsSummary } = require('./services/llmTracer');
 const { sendPasswordResetEmail, sendOrderConfirmationEmail, sendOrderStatusUpdateEmail } = require('./services/emailService');
 const { ensureProductSyncedWithPinecone, removeProductFromPinecone } = require('./services/pineconeSync');
 const groqService = require('./services/groqService');
@@ -32,12 +34,11 @@ const app = express();
 const PORT = Number(process.env.PORT) || 8000;
 
 app.set('trust proxy', 1);
+app.use(requestContextMiddleware);
 app.use(securityHeaders);
 app.use(cookieParser());
 
-const allowedOrigins = (
-  process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173'
-)
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173')
   .split(',')
   .map(origin => origin.trim())
   .filter(Boolean);
@@ -55,7 +56,10 @@ app.use(
 );
 
 app.use('/api/webhooks', webhookRoutes);
+app.use('/api', csrfOriginCheck(allowedOrigins));
 app.use('/api/ai/visual-search', express.json({ limit: '6mb' }));
+app.use('/api/ai/workspace-audit', express.json({ limit: '6mb' }));
+app.use('/api/ai/voice-transcribe', express.json({ limit: '6mb' }));
 
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
@@ -67,9 +71,15 @@ const globalApiLimiter = createRateLimiter({
 });
 app.use('/api', globalApiLimiter);
 
-app.get('/', (_req, res) => {
-  res.redirect('/api-docs');
-});
+const serveFrontendDist = String(process.env.SERVE_FRONTEND_DIST || '').toLowerCase() === 'true';
+const frontendDistDir = path.resolve(__dirname, '..', 'dist');
+const hasFrontendDist = serveFrontendDist && fs.existsSync(path.join(frontendDistDir, 'index.html'));
+
+if (!hasFrontendDist) {
+  app.get('/', (_req, res) => {
+    res.redirect('/api-docs');
+  });
+}
 
 app.get('/api/health', (_req, res) => {
   const dbReady = mongoose.connection.readyState === 1;
@@ -77,7 +87,18 @@ app.get('/api/health', (_req, res) => {
     status: dbReady ? 'ok' : 'degraded',
     database: dbReady ? 'connected' : 'disconnected',
     redis: isRedisReady() ? 'connected' : 'fallback',
+    queueMode: getQueueMode(),
+    aiProvider: process.env.AI_PROVIDER || 'groq',
     uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/metrics', (_req, res) => {
+  res.json({
+    uptimeSeconds: Math.round(process.uptime()),
+    queueMode: getQueueMode(),
+    ...getRouteMetricsSummary(),
     timestamp: new Date().toISOString(),
   });
 });
@@ -96,6 +117,13 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/*', (_req, res) => {
   res.status(404).json({ error: 'API route not found' });
 });
+
+if (hasFrontendDist) {
+  app.use(express.static(frontendDistDir));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+}
 
 app.use((err, req, res, _next) => {
   if (err?.message === 'Origin not allowed by CORS') {
@@ -163,9 +191,20 @@ async function bootstrap() {
       },
     });
 
-    app.listen(PORT, '0.0.0.0', () => {
-      logger.info({ port: PORT }, `Server ready on port ${PORT}.`);
+    const server = app.listen(PORT, '0.0.0.0', () => {
+      logger.info({ port: PORT, queueMode: getQueueMode(), serveFrontendDist: hasFrontendDist }, `Server ready on port ${PORT}.`);
     });
+
+    const shutdown = signal => {
+      logger.info({ signal }, 'Graceful shutdown initiated');
+      server.close(async () => {
+        await mongoose.connection.close().catch(() => null);
+        process.exit(0);
+      });
+      setTimeout(() => process.exit(1), 8000).unref();
+    };
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
 
     // Run vector index sync asynchronously after server starts accepting healthchecks
     if (process.env.PINECONE_API_KEY && process.env.PINECONE_HOST && process.env.GOOGLE_AI_API_KEY) {

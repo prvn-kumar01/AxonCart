@@ -49,13 +49,7 @@ function CompareBar() {
         </Stack>
 
         <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={<CompareArrowsIcon />}
-            disabled={compareItems.length < 2}
-            onClick={openModal}
-          >
+          <Button size="small" variant="contained" startIcon={<CompareArrowsIcon />} disabled={compareItems.length < 2} onClick={openModal}>
             {compareItems.length < 2 ? 'Select 1 more' : 'AI Compare'}
           </Button>
           <Button size="small" color="inherit" startIcon={<CloseIcon />} onClick={clearCompare}>

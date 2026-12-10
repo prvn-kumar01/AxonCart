@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 
-const AUTH_COOKIE_NAME = 'nexus_auth_token';
+const AUTH_COOKIE_NAME = 'axon_auth_token';
 
 function parseCookieHeader(cookieHeader) {
   if (!cookieHeader || typeof cookieHeader !== 'string') return {};

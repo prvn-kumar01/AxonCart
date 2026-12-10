@@ -3,7 +3,7 @@ import { apiClient } from '../services/apiClient';
 import { useNotifier } from './NotificationProvider';
 import { useAuth } from './AuthContext';
 
-const STORAGE_KEY = 'nexusGearLocker';
+const STORAGE_KEY = 'axonGearLocker';
 
 const NOOP_LOCKER = {
   gearLocker: [],

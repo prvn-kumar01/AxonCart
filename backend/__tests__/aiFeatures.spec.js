@@ -125,7 +125,7 @@ describe('Integrated Groq + Zod AI & Catalog Intelligence', () => {
     });
 
     it('POST /api/ai/support-device checks order ownership & 30-day return eligibility', async () => {
-      const token = jwt.sign({ user: { id: 'u1', email: 'buyer@nexus.test', role: 'customer' } }, process.env.JWT_SECRET);
+      const token = jwt.sign({ user: { id: 'u1', email: 'buyer@axoncart.test', role: 'customer' } }, process.env.JWT_SECRET);
       Order.findOne.mockReturnValue({
         lean: jest.fn().mockResolvedValue({
           orderNumber: 'FE-123456',
@@ -228,6 +228,87 @@ describe('Integrated Groq + Zod AI & Catalog Intelligence', () => {
       expect(res.body.discountAmount).toBe(150);
       expect(res.body.total).toBe(2350);
       expect(res.body.appliedPromo).toBe('SETUP_BUNDLE_8');
+    });
+  });
+
+  describe('Next-Gen Applied AI Endpoints (Blueprint Critic, Debate, Desk Audit, Voice, Buyer Memory)', () => {
+    it('POST /api/ai/compare/debate returns multi-persona turns grounded strictly in compared products', async () => {
+      const id1 = new mongoose.Types.ObjectId().toString();
+      const id2 = new mongoose.Types.ObjectId().toString();
+      Product.find.mockReturnValue({
+        lean: jest.fn().mockResolvedValue([
+          { _id: id1, name: 'MacBook Air M2', price: 1199, category: 'computers', brand: 'Apple', rating: 4.9, stock: 5, description: 'Ultrabook' },
+          { _id: id2, name: 'Dell XPS 13', price: 999, category: 'computers', brand: 'Dell', rating: 4.5, stock: 7, description: 'Windows ultrabook' },
+        ]),
+      });
+
+      const res = await request(app)
+        .post('/api/ai/compare/debate')
+        .send({ productIds: [id1, id2], focus: 'travel' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.debate.turns.length).toBeGreaterThanOrEqual(2);
+      expect([id1, id2]).toContain(res.body.debate.consensusProductId);
+    });
+
+    it('POST /api/ai/workspace-audit validates image and returns 4-metric audit + 3 upgrade tiers', async () => {
+      const idStand = new mongoose.Types.ObjectId().toString();
+      const idKeyboard = new mongoose.Types.ObjectId().toString();
+      const idHub = new mongoose.Types.ObjectId().toString();
+
+      Product.find.mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockResolvedValue([
+          { _id: idStand, name: 'Rain Design mStand Stand', price: 49, category: 'accessories', stock: 10 },
+          { _id: idKeyboard, name: 'Keychron K2 Mechanical Keyboard', price: 99, category: 'accessories', stock: 10 },
+          { _id: idHub, name: 'CalDigit TS4 Thunderbolt Hub', price: 349, category: 'accessories', stock: 5 },
+        ]),
+      });
+
+      const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      const res = await request(app)
+        .post('/api/ai/workspace-audit')
+        .send({ imageDataUrl: png, prompt: 'Coding desk' });
+
+      expect(res.status).toBe(200);
+      expect(typeof res.body.scores.ergonomics).toBe('number');
+      expect(res.body.tiers.length).toBe(3);
+      expect(res.body.tiers[0].items.length).toBeGreaterThan(0);
+    });
+
+    it('POST /api/ai/voice-transcribe validates audio data URL and falls back cleanly offline', async () => {
+      const audio = 'data:audio/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZw==';
+      const res = await request(app)
+        .post('/api/ai/voice-transcribe')
+        .send({ audioDataUrl: audio, prompt: 'macbook air' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.text).toBe('macbook air');
+
+      const badRes = await request(app).post('/api/ai/voice-transcribe').send({ audioDataUrl: 'bad-data' });
+      expect(badRes.status).toBe(400);
+    });
+
+    it('PUT /api/auth/ai-profile updates buyer memory profile cleanly', async () => {
+      const token = jwt.sign({ user: { id: 'u-mem', role: 'customer' } }, process.env.JWT_SECRET);
+      const mockUser = { _id: 'u-mem', aiProfile: {}, save: jest.fn().mockResolvedValue() };
+      User.findById.mockResolvedValue(mockUser);
+
+      const res = await request(app)
+        .put('/api/auth/ai-profile')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          preferredEcosystems: ['Apple'],
+          avoidTags: ['Heavy > 2kg'],
+          primaryUseCase: 'Remote engineering',
+          budgetStyle: 'premium',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.aiProfile.preferredEcosystems).toEqual(['Apple']);
+      expect(res.body.aiProfile.budgetStyle).toBe('premium');
+      expect(mockUser.save).toHaveBeenCalled();
     });
   });
 });

@@ -23,9 +23,11 @@ import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
 import DevicesOtherIcon from '@mui/icons-material/DevicesOther';
 import { Link as RouterLink } from 'react-router-dom';
-import { apiClient } from '../services/apiClient';
+import { API_BASE_URL, apiClient } from '../services/apiClient';
 import { useGearLocker } from '../context/GearLockerContext';
 import { useNotifier } from '../context/NotificationProvider';
+import { useAuth } from '../context/AuthContext';
+import SetupBlueprintGraph from './SetupBlueprintGraph';
 
 const MISSION_PRESETS = [
   { label: 'Remote Engineer Desk ($1800)', mission: 'Remote software engineering and travel workstation', budget: 1800 },
@@ -34,13 +36,25 @@ const MISSION_PRESETS = [
   { label: 'Home Cinema + Audio ($2400)', mission: '4K OLED cinema TV and wireless headphones', budget: 2400 },
 ];
 
+function getSavedAiProfile(user) {
+  if (user?.aiProfile) return user.aiProfile;
+  try {
+    const raw = localStorage.getItem('axonAiProfile');
+    return raw ? JSON.parse(raw) : null;
+  } catch (_err) {
+    return null;
+  }
+}
+
 function SetupLoadoutBuilder({ addToCart }) {
   const { gearLocker } = useGearLocker();
   const { notify } = useNotifier();
+  const { user } = useAuth();
   const [mission, setMission] = useState('Remote software engineering and travel workstation');
   const [budget, setBudget] = useState(1800);
   const [respectLocker, setRespectLocker] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [reasoningSteps, setReasoningSteps] = useState([]);
   const [swappingSlot, setSwappingSlot] = useState('');
   const [loadout, setLoadout] = useState(null);
   const [error, setError] = useState('');
@@ -52,13 +66,66 @@ function SetupLoadoutBuilder({ addToCart }) {
 
     setLoading(true);
     setError('');
+    setReasoningSteps([]);
+
+    const aiProfile = getSavedAiProfile(user);
+    const payload = {
+      mission: activeMission,
+      budget: activeBudget,
+      respectLocker,
+      ownedGear: gearLocker,
+      aiProfile,
+    };
+
     try {
-      const { data } = await apiClient.post('ai/loadout', {
-        mission: activeMission,
-        budget: activeBudget,
-        respectLocker,
-        ownedGear: gearLocker,
-      });
+      const canStream = Boolean(API_BASE_URL) && typeof window !== 'undefined' && typeof window.fetch === 'function' && typeof ReadableStream !== 'undefined';
+
+      if (canStream) {
+        try {
+          const response = await window.fetch(`${API_BASE_URL}/ai/loadout/stream`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(payload),
+          });
+          const isEventStream = response.headers?.get('content-type')?.includes('text/event-stream');
+          if (response.ok && isEventStream && response.body && typeof response.body.getReader === 'function') {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (true) {
+              // eslint-disable-next-line no-await-in-loop
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const chunks = buffer.split('\n\n');
+              buffer = chunks.pop() || '';
+              for (const block of chunks) {
+                const line = block.trim();
+                if (!line.startsWith('data: ')) continue;
+                try {
+                  const evt = JSON.parse(line.slice(6));
+                  if (evt.type === 'step') {
+                    setReasoningSteps(prev => [...prev, evt]);
+                  } else if (evt.type === 'done') {
+                    setLoadout(evt);
+                  } else if (evt.type === 'error') {
+                    throw new Error(evt.error);
+                  }
+                } catch (_parseErr) {
+                  // Ignore partial SSE chunk
+                }
+              }
+            }
+            setLoading(false);
+            return;
+          }
+        } catch (_streamFallbackErr) {
+          // Fall back cleanly to JSON /api/ai/loadout
+        }
+      }
+
+      const { data } = await apiClient.post('ai/loadout', payload);
       setLoadout(data);
     } catch (err) {
       setError(err?.response?.data?.error || 'Could not generate setup loadout right now.');
@@ -115,13 +182,13 @@ function SetupLoadoutBuilder({ addToCart }) {
       if (slot.product) addToCart(slot.product);
     });
     if (typeof apiClient.post === 'function') {
-      apiClient
-        .post('ai/telemetry', {
+      Promise.resolve(
+        apiClient.post('ai/telemetry', {
           conversionType: 'loadout_bundle',
           productIds: loadout.slots.map(s => String(s.product?.id || s.product?._id)).filter(Boolean),
           query: loadout.mission,
         })
-        .catch(() => null);
+      ).catch(() => null);
     }
     notify({ severity: 'success', message: `Added ${loadout.slots.length}-item setup bundle to cart!` });
   };
@@ -187,23 +254,10 @@ function SetupLoadoutBuilder({ addToCart }) {
           <Typography variant="caption" color="text.secondary" fontWeight={600}>
             Target Budget: ${budget}
           </Typography>
-          <Slider
-            value={budget}
-            min={300}
-            max={5000}
-            step={50}
-            onChange={(_e, val) => setBudget(Number(val))}
-            valueLabelDisplay="auto"
-          />
+          <Slider value={budget} min={300} max={5000} step={50} onChange={(_e, val) => setBudget(Number(val))} valueLabelDisplay="auto" />
         </Grid>
         <Grid item xs={12} md={2}>
-          <Button
-            fullWidth
-            variant="contained"
-            startIcon={<AutoAwesomeIcon />}
-            disabled={loading || !mission.trim()}
-            onClick={() => handleGenerate()}
-          >
+          <Button fullWidth variant="contained" startIcon={<AutoAwesomeIcon />} disabled={loading || !mission.trim()} onClick={() => handleGenerate()}>
             {loading ? 'Building…' : 'Build Setup'}
           </Button>
         </Grid>
@@ -220,11 +274,22 @@ function SetupLoadoutBuilder({ addToCart }) {
       />
 
       {loading && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 3 }}>
-          <CircularProgress size={20} />
-          <Typography variant="body2" color="text.secondary">
-            Designing your budget-locked loadout from live inventory…
-          </Typography>
+        <Box sx={{ mt: 3 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <CircularProgress size={20} />
+            <Typography variant="body2" color="text.secondary">
+              Designing & critic-checking your budget-locked loadout from live inventory…
+            </Typography>
+          </Box>
+          {reasoningSteps.length > 0 && (
+            <Stack spacing={0.5} sx={{ mt: 1.5, pl: 1 }}>
+              {reasoningSteps.map((s, idx) => (
+                <Typography key={`${s.step}-${idx}`} variant="caption" color="primary.main">
+                  • [{String(s.step || 'agent').toUpperCase()}] {s.message}
+                </Typography>
+              ))}
+            </Stack>
+          )}
         </Box>
       )}
 
@@ -236,6 +301,16 @@ function SetupLoadoutBuilder({ addToCart }) {
 
       {loadout && !loading && (
         <Box sx={{ mt: 4 }}>
+          {reasoningSteps.length > 0 && (
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
+              {reasoningSteps.map((s, idx) => (
+                <Chip key={`${s.step}-${idx}`} size="small" variant="outlined" label={`${s.step}: ${s.message}`} />
+              ))}
+            </Stack>
+          )}
+
+          <SetupBlueprintGraph blueprint={loadout.blueprint} criticSummary={loadout.criticSummary} />
+
           <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 3, bgcolor: 'background.paper' }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2}>
               <Box sx={{ flex: 1 }}>
@@ -279,7 +354,7 @@ function SetupLoadoutBuilder({ addToCart }) {
                           {slot.product?.name}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {slot.product?.specs?.ecosystem || slot.product?.brand || 'Nexus'}
+                          {slot.product?.specs?.ecosystem || slot.product?.brand || 'AxonCart'}
                         </Typography>
                       </Box>
                     </Stack>

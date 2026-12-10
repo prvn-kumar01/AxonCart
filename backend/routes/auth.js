@@ -123,10 +123,7 @@ router.post(
 router.post(
   '/login',
   authLimiter,
-  [
-    check('email', 'Please include a valid email').trim().isEmail(),
-    check('password', 'Password is required').exists({ checkFalsy: true }),
-  ],
+  [check('email', 'Please include a valid email').trim().isEmail(), check('password', 'Password is required').exists({ checkFalsy: true })],
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -213,12 +210,7 @@ async function handleForgotPasswordRequest(req, res) {
     user.resetPasswordExpiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
     await user.save();
 
-    await enqueueOrRun(
-      'emails',
-      'password-reset',
-      { to: email, code: resetCode },
-      data => sendPasswordResetEmail(data)
-    );
+    await enqueueOrRun('emails', 'password-reset', { to: email, code: resetCode }, data => sendPasswordResetEmail(data));
 
     if (process.env.NODE_ENV !== 'production') {
       return res.json({
@@ -316,7 +308,9 @@ router.get('/gear-locker', requireAuth, async (req, res) => {
 
 router.post('/gear-locker', requireAuth, async (req, res) => {
   try {
-    const label = String(req.body?.label || '').trim().slice(0, 120);
+    const label = String(req.body?.label || '')
+      .trim()
+      .slice(0, 120);
     if (!label) {
       return res.status(400).json({ error: 'Device name/label is required.' });
     }
@@ -328,7 +322,9 @@ router.post('/gear-locker', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Gear Locker supports up to 20 saved devices.' });
     }
 
-    const brand = String(req.body?.brand || '').trim().slice(0, 60);
+    const brand = String(req.body?.brand || '')
+      .trim()
+      .slice(0, 60);
     const deviceRole = req.body?.deviceRole || inferDeviceRole({ name: label, brand });
     const ecosystem = req.body?.ecosystem || inferEcosystem({ name: label, brand });
 
@@ -359,6 +355,55 @@ router.delete('/gear-locker/:itemId', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Error removing gear locker item:', err.message);
     return res.status(500).json({ error: 'Unable to remove device from Gear Locker.' });
+  }
+});
+
+router.get('/ai-profile', requireAuth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('aiProfile').lean();
+    if (!user) return res.status(404).json({ msg: 'User not found' });
+    return res.json({
+      aiProfile: user.aiProfile || {
+        preferredEcosystems: [],
+        avoidTags: [],
+        primaryUseCase: '',
+        budgetStyle: 'balanced',
+      },
+    });
+  } catch (err) {
+    console.error('Error loading AI profile:', err.message);
+    return res.status(500).json({ error: 'Unable to load AI buyer preferences.' });
+  }
+});
+
+router.put('/ai-profile', requireAuth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ msg: 'User not found' });
+
+    const preferredEcosystems = Array.isArray(req.body?.preferredEcosystems)
+      ? req.body.preferredEcosystems
+          .map(v => String(v).trim().slice(0, 40))
+          .filter(Boolean)
+          .slice(0, 6)
+      : user.aiProfile?.preferredEcosystems || [];
+    const avoidTags = Array.isArray(req.body?.avoidTags)
+      ? req.body.avoidTags
+          .map(v => String(v).trim().slice(0, 40))
+          .filter(Boolean)
+          .slice(0, 8)
+      : user.aiProfile?.avoidTags || [];
+    const primaryUseCase = typeof req.body?.primaryUseCase === 'string' ? req.body.primaryUseCase.trim().slice(0, 80) : user.aiProfile?.primaryUseCase || '';
+    const allowedStyles = ['value', 'balanced', 'premium'];
+    const budgetStyle = allowedStyles.includes(req.body?.budgetStyle) ? req.body.budgetStyle : user.aiProfile?.budgetStyle || 'balanced';
+
+    user.aiProfile = { preferredEcosystems, avoidTags, primaryUseCase, budgetStyle };
+    await user.save();
+
+    return res.json({ aiProfile: user.aiProfile });
+  } catch (err) {
+    console.error('Error updating AI profile:', err.message);
+    return res.status(500).json({ error: 'Unable to update AI buyer preferences.' });
   }
 });
 

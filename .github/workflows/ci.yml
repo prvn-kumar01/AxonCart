@@ -1,4 +1,4 @@
-name: CI/CD Pipeline for Nexus Electronics App
+name: CI/CD Pipeline for AxonCart Platform
 
 on:
   push:
@@ -85,9 +85,10 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
-      - name: Run AI Grounding Regression Evals
+      - name: Run AI Grounding & Retrieval Regression Evals
         run: |
           npm --prefix backend run eval:ai -- --offline
+          npm --prefix backend run eval:retrieval
           npm --prefix backend test -- --testPathPatterns=aiGroundingEval --watchAll=false
 
       - name: Build & Install Playwright E2E
@@ -153,7 +154,7 @@ jobs:
     steps:
       - name: CI/CD Pipeline Summary (log)
         run: |
-          echo "::group::📝 Nexus Electronics CI/CD Pipeline Summary"
+          echo "::group::📝 AxonCart CI/CD Pipeline Summary"
           echo ""
           echo "- 🔧 **Formatting:** ✅"
           echo "- ✅ **Backend Tests (multi-OS):** ✅"
@@ -167,7 +168,7 @@ jobs:
       - name: Write Summary to GitHub Step Summary
         run: |
           {
-            echo "## 🎉 Nexus Electronics CI/CD Pipeline Complete"
+            echo "## 🎉 AxonCart: Agentic AI Commerce Platform CI/CD Complete"
             echo ""
             echo "| Item                             | Status                                              |"
             echo "| -------------------------------- | --------------------------------------------------- |"

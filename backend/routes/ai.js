@@ -9,22 +9,23 @@ const { embedText, EMBEDDING_TASK_TYPES } = require('../services/embeddingServic
 const { queryByVector } = require('../pineconeClient');
 const { getCachedJson, setCachedJson } = require('../services/redisClient');
 const { recordTelemetry } = require('../services/telemetryService');
+const { PROMPT_VERSIONS, getSemanticCachedResponse, setSemanticCachedResponse } = require('../services/aiResilience');
 const {
   shoppingAssistantReply,
   compareProductsWithAi,
+  runCompareDebate,
   buildSetupLoadout,
+  buildSetupLoadoutWithCritic,
   explainSetupCompatibility,
   analyzeGearImage,
+  analyzeWorkspacePhoto,
+  transcribeVoiceAudio,
   generateDeviceSupport,
   runShoppingAgent,
 } = require('../services/groqService');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/security');
-const {
-  applyDerivedIntelligence,
-  checkDeterministicCompatibility,
-  inferDeviceRole,
-} = require('../utils/catalogSpecs');
+const { applyDerivedIntelligence, checkDeterministicCompatibility, inferDeviceRole } = require('../utils/catalogSpecs');
 
 const router = express.Router();
 
@@ -34,10 +35,48 @@ const aiLimiter = createRateLimiter({
   message: 'AI assistant rate limit reached. Please wait a few minutes.',
 });
 
+const aiDailyAccountLimiter = createRateLimiter({
+  windowMs: 24 * 60 * 60 * 1000,
+  max: Number(process.env.AI_USER_DAILY_CAP) || 250,
+  keyGenerator: req => req.user?.id || req.ip || 'anonymous',
+  message: 'Daily AI assistant quota reached for this account. Standard search remains available.',
+});
+
 const STOP_WORDS = new Set([
-  'a', 'an', 'the', 'for', 'to', 'of', 'in', 'on', 'with', 'and', 'or', 'is', 'are',
-  'me', 'my', 'i', 'need', 'want', 'looking', 'find', 'show', 'best', 'good', 'under',
-  'below', 'less', 'than', 'budget', 'around', 'please', 'suggest', 'recommend', 'can', 'you',
+  'a',
+  'an',
+  'the',
+  'for',
+  'to',
+  'of',
+  'in',
+  'on',
+  'with',
+  'and',
+  'or',
+  'is',
+  'are',
+  'me',
+  'my',
+  'i',
+  'need',
+  'want',
+  'looking',
+  'find',
+  'show',
+  'best',
+  'good',
+  'under',
+  'below',
+  'less',
+  'than',
+  'budget',
+  'around',
+  'please',
+  'suggest',
+  'recommend',
+  'can',
+  'you',
 ]);
 
 const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -100,7 +139,10 @@ async function retrieveCandidateProducts(message, limit = 5, extraFilter = {}) {
         if (ids.length) {
           const docs = await Product.find({ _id: { $in: ids }, ...baseFilter }).lean();
           const docMap = new Map(docs.map(d => [String(d._id), d]));
-          const ordered = ids.map(id => docMap.get(String(id))).filter(Boolean).slice(0, limit);
+          const ordered = ids
+            .map(id => docMap.get(String(id)))
+            .filter(Boolean)
+            .slice(0, limit);
           if (ordered.length) {
             return ordered;
           }
@@ -138,7 +180,9 @@ async function resolveOwnedGear(req) {
   const clientGear = Array.isArray(req.body?.ownedGear) ? req.body.ownedGear : null;
   if (clientGear && clientGear.length) {
     return clientGear.slice(0, 12).map(g => ({
-      label: String(g?.label || g?.name || '').trim().slice(0, 100),
+      label: String(g?.label || g?.name || '')
+        .trim()
+        .slice(0, 100),
       deviceRole: g?.deviceRole || inferDeviceRole({ name: g?.label || g?.name }),
       brand: String(g?.brand || '').trim(),
       ecosystem: String(g?.ecosystem || 'Universal').trim(),
@@ -146,7 +190,10 @@ async function resolveOwnedGear(req) {
   }
 
   if (req.user?.id && typeof User.findById === 'function') {
-    const userDoc = await User.findById(req.user.id).select('gearLocker').lean().catch(() => null);
+    const userDoc = await User.findById(req.user.id)
+      .select('gearLocker')
+      .lean()
+      .catch(() => null);
     if (Array.isArray(userDoc?.gearLocker)) {
       return userDoc.gearLocker;
     }
@@ -159,13 +206,10 @@ function buildLoadoutAlternatives(allInStock, chosenProduct, remainingBudget) {
   const role = inferDeviceRole(chosenProduct);
   const sameRole = allInStock.filter(p => String(p._id) !== String(chosenProduct._id) && inferDeviceRole(p) === role);
 
-  const cheaper = sameRole
-    .filter(p => p.price < chosenProduct.price)
-    .sort((a, b) => b.price - a.price)[0] || null;
+  const cheaper = sameRole.filter(p => p.price < chosenProduct.price).sort((a, b) => b.price - a.price)[0] || null;
 
-  const upgrade = sameRole
-    .filter(p => p.price > chosenProduct.price && p.price <= chosenProduct.price + remainingBudget)
-    .sort((a, b) => a.price - b.price)[0] || null;
+  const upgrade =
+    sameRole.filter(p => p.price > chosenProduct.price && p.price <= chosenProduct.price + remainingBudget).sort((a, b) => a.price - b.price)[0] || null;
 
   return {
     cheaperAlternative: cheaper ? formatCandidateProduct(cheaper) : null,
@@ -191,7 +235,10 @@ function createAgentExecutors(req, ownedGear) {
 
     async buildLoadout({ mission, budget }) {
       const safeBudget = Math.min(25000, Math.max(100, Number(budget) || 1500));
-      const allInStock = await Product.find({ stock: { $gt: 0 } }).sort({ rating: -1, numReviews: -1 }).limit(30).lean();
+      const allInStock = await Product.find({ stock: { $gt: 0 } })
+        .sort({ rating: -1, numReviews: -1 })
+        .limit(30)
+        .lean();
       const { plan } = await buildSetupLoadout({
         mission,
         budget: safeBudget,
@@ -199,7 +246,10 @@ function createAgentExecutors(req, ownedGear) {
         ownedGear,
       });
       const productMap = new Map(allInStock.map(p => [String(p._id), p]));
-      const items = plan.slots.map(s => productMap.get(String(s.productId))).filter(Boolean).map(formatCandidateProduct);
+      const items = plan.slots
+        .map(s => productMap.get(String(s.productId)))
+        .filter(Boolean)
+        .map(formatCandidateProduct);
       const totalPrice = items.reduce((sum, p) => sum + (p.price || 0), 0);
       return { plan, items, totalPrice };
     },
@@ -218,16 +268,17 @@ function createAgentExecutors(req, ownedGear) {
       if (!req.user?.id && !orderNumber) {
         return { error: 'Sign in or provide your FE-xxxxxx order number to look up an order.' };
       }
-      const query = orderNumber
-        ? { orderNumber: String(orderNumber).trim().toUpperCase() }
-        : { userId: req.user.id };
+      const query = orderNumber ? { orderNumber: String(orderNumber).trim().toUpperCase() } : { userId: req.user.id };
       if (req.user?.id && orderNumber) {
         query.$or = [{ userId: req.user.id }, { email: String(req.user.email || '').toLowerCase() }];
       } else if (!req.user?.id) {
         return { error: 'Please sign in or visit Order Tracking with your email and order number for security.' };
       }
 
-      const order = await Order.findOne(query).sort({ createdAt: -1 }).lean().catch(() => null);
+      const order = await Order.findOne(query)
+        .sort({ createdAt: -1 })
+        .lean()
+        .catch(() => null);
       if (!order) return { error: 'No matching order found for your account.' };
       return {
         orderNumber: order.orderNumber,
@@ -247,7 +298,7 @@ function createAgentExecutors(req, ownedGear) {
  *     summary: Grounded AI Shopping Concierge powered by live inventory
  *     tags: [AI]
  */
-router.post('/chat', aiLimiter, optionalAuth, async (req, res) => {
+router.post('/chat', aiLimiter, aiDailyAccountLimiter, optionalAuth, async (req, res) => {
   const startedAt = Date.now();
   try {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
@@ -273,8 +324,29 @@ router.post('/chat', aiLimiter, optionalAuth, async (req, res) => {
         usedAi: Boolean(result?.usedAi),
         fallback: !result?.usedAi,
         userId: req.user?.id,
+        promptVersion: PROMPT_VERSIONS?.agent || 'v1',
+        requestId: req.requestId || '',
       });
       return res.json(result);
+    }
+
+    const canUseSemanticCache = !history.length && (process.env.NODE_ENV !== 'test' || req.body?.useCache === true);
+    if (canUseSemanticCache) {
+      const cachedChat = await getSemanticCachedResponse('chat', message);
+      if (cachedChat) {
+        recordTelemetry({
+          feature: 'chat',
+          query: message,
+          latencyMs: Date.now() - startedAt,
+          usedAi: Boolean(cachedChat.usedAi),
+          fallback: !cachedChat.usedAi,
+          cacheHit: true,
+          userId: req.user?.id,
+          promptVersion: PROMPT_VERSIONS?.chat || 'v1',
+          requestId: req.requestId || '',
+        });
+        return res.json(cachedChat);
+      }
     }
 
     const candidates = await retrieveCandidateProducts(message, 5);
@@ -286,13 +358,20 @@ router.post('/chat', aiLimiter, optionalAuth, async (req, res) => {
       history,
     });
 
+    if (canUseSemanticCache && formattedProducts.length) {
+      setSemanticCachedResponse('chat', message, { reply, usedAi, products: formattedProducts }, 600).catch(() => null);
+    }
+
     recordTelemetry({
       feature: 'chat',
       query: message,
       latencyMs: Date.now() - startedAt,
       usedAi: Boolean(usedAi),
       fallback: !usedAi,
+      cacheHit: false,
       userId: req.user?.id,
+      promptVersion: PROMPT_VERSIONS?.chat || 'v1',
+      requestId: req.requestId || '',
     });
 
     return res.json({
@@ -326,6 +405,7 @@ router.post('/chat/stream', aiLimiter, optionalAuth, async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
 
   const sendEvent = payload => {
@@ -352,9 +432,8 @@ router.post('/chat/stream', aiLimiter, optionalAuth, async (req, res) => {
         actions: result.bundleItems?.length ? [{ type: 'bundle', items: result.bundleItems }] : [],
       };
 
-      let convo = conversationId && mongoose.Types.ObjectId.isValid(conversationId)
-        ? await Conversation.findOne({ _id: conversationId, userId: req.user.id })
-        : null;
+      let convo =
+        conversationId && mongoose.Types.ObjectId.isValid(conversationId) ? await Conversation.findOne({ _id: conversationId, userId: req.user.id }) : null;
 
       if (!convo) {
         convo = new Conversation({
@@ -453,8 +532,7 @@ router.post('/compare', aiLimiter, async (req, res) => {
       .digest('hex')}`;
 
     const cachedCompare = process.env.NODE_ENV !== 'test' ? await getCachedJson(cacheKey) : null;
-    const compareResult =
-      cachedCompare || (await compareProductsWithAi({ products, focus, priority }));
+    const compareResult = cachedCompare || (await compareProductsWithAi({ products, focus, priority }));
     const { analysis, structured, usedAi } = compareResult;
 
     if (!cachedCompare && usedAi && process.env.NODE_ENV !== 'test') {
@@ -489,6 +567,77 @@ router.post('/compare', aiLimiter, async (req, res) => {
  *     summary: Assemble an interactive Prompt-to-Loadout setup bundle respecting budget and Gear Locker
  *     tags: [AI]
  */
+async function resolveAiProfile(req) {
+  if (req.body?.aiProfile && typeof req.body.aiProfile === 'object') {
+    return req.body.aiProfile;
+  }
+  if (req.user?.id && typeof User.findById === 'function') {
+    const userDoc = await User.findById(req.user.id)
+      .select('aiProfile')
+      .lean()
+      .catch(() => null);
+    if (userDoc?.aiProfile) return userDoc.aiProfile;
+  }
+  return null;
+}
+
+async function assembleLoadoutResponse({ req, mission, budget, priority, respectLocker, onStep }) {
+  const [ownedGear, aiProfile] = await Promise.all([respectLocker ? resolveOwnedGear(req) : Promise.resolve([]), resolveAiProfile(req)]);
+  const stockQuery = Product.find({ stock: { $gt: 0 } }).sort({ rating: -1, numReviews: -1 });
+  const allInStock = typeof stockQuery?.limit === 'function' ? await stockQuery.limit(80).lean() : await stockQuery.lean();
+
+  const runner = typeof buildSetupLoadoutWithCritic === 'function' ? buildSetupLoadoutWithCritic : buildSetupLoadout;
+  const { plan, blueprint, criticSummary, usedAi } = await runner({
+    mission,
+    budget,
+    priority,
+    candidates: allInStock,
+    ownedGear,
+    aiProfile,
+    onStep,
+  });
+
+  const productMap = new Map(allInStock.map(p => [String(p._id), p]));
+  const prelimTotal = plan.slots.reduce((sum, s) => sum + (productMap.get(String(s.productId))?.price || 0), 0);
+  const remainingBudget = Math.max(0, budget - prelimTotal);
+
+  const slots = plan.slots
+    .map(slot => {
+      const productDoc = productMap.get(String(slot.productId));
+      if (!productDoc) return null;
+      const formatted = formatCandidateProduct(productDoc);
+      const { cheaperAlternative, upgradeAlternative } = buildLoadoutAlternatives(allInStock, productDoc, remainingBudget);
+      return {
+        slotRole: slot.slotRole,
+        reason: slot.reason,
+        product: formatted,
+        cheaperAlternative,
+        upgradeAlternative,
+      };
+    })
+    .filter(Boolean);
+
+  const totalCost = slots.reduce((sum, s) => sum + (s.product.price || 0), 0);
+
+  return {
+    payload: {
+      mission,
+      budget,
+      totalCost,
+      remainingBudget: Math.max(0, budget - totalCost),
+      summary: plan.summary,
+      criticSummary: criticSummary || 'Verified compatibility & budget balance.',
+      compatibilityNotes: plan.compatibilityNotes || [],
+      blueprint: blueprint || { nodes: [], edges: [] },
+      slots,
+      ownedGearUsed: ownedGear,
+      usedAi,
+    },
+    slots,
+    usedAi,
+  };
+}
+
 router.post('/loadout', aiLimiter, optionalAuth, async (req, res) => {
   const startedAt = Date.now();
   try {
@@ -501,38 +650,13 @@ router.post('/loadout', aiLimiter, optionalAuth, async (req, res) => {
       return res.status(400).json({ error: 'Describe your setup mission in under 300 characters.' });
     }
 
-    const ownedGear = respectLocker ? await resolveOwnedGear(req) : [];
-    const allInStock = await Product.find({ stock: { $gt: 0 } }).sort({ rating: -1, numReviews: -1 }).lean();
-
-    const { plan, usedAi } = await buildSetupLoadout({
+    const { payload, slots, usedAi } = await assembleLoadoutResponse({
+      req,
       mission,
       budget,
       priority,
-      candidates: allInStock,
-      ownedGear,
+      respectLocker,
     });
-
-    const productMap = new Map(allInStock.map(p => [String(p._id), p]));
-    const prelimTotal = plan.slots.reduce((sum, s) => sum + (productMap.get(String(s.productId))?.price || 0), 0);
-    const remainingBudget = Math.max(0, budget - prelimTotal);
-
-    const slots = plan.slots
-      .map(slot => {
-        const productDoc = productMap.get(String(slot.productId));
-        if (!productDoc) return null;
-        const formatted = formatCandidateProduct(productDoc);
-        const { cheaperAlternative, upgradeAlternative } = buildLoadoutAlternatives(allInStock, productDoc, remainingBudget);
-        return {
-          slotRole: slot.slotRole,
-          reason: slot.reason,
-          product: formatted,
-          cheaperAlternative,
-          upgradeAlternative,
-        };
-      })
-      .filter(Boolean);
-
-    const totalCost = slots.reduce((sum, s) => sum + (s.product.price || 0), 0);
 
     recordTelemetry({
       feature: 'loadout',
@@ -544,20 +668,182 @@ router.post('/loadout', aiLimiter, optionalAuth, async (req, res) => {
       userId: req.user?.id,
     });
 
-    return res.json({
-      mission,
-      budget,
-      totalCost,
-      remainingBudget: Math.max(0, budget - totalCost),
-      summary: plan.summary,
-      compatibilityNotes: plan.compatibilityNotes || [],
-      slots,
-      ownedGearUsed: ownedGear,
-      usedAi,
-    });
+    return res.json(payload);
   } catch (err) {
     console.error('AI loadout error:', err);
     return res.status(500).json({ error: 'Unable to build setup loadout right now.' });
+  }
+});
+
+router.post('/loadout/stream', aiLimiter, optionalAuth, async (req, res) => {
+  const startedAt = Date.now();
+  const mission = typeof req.body?.mission === 'string' ? req.body.mission.trim() : '';
+  const budget = Math.min(25000, Math.max(100, Number(req.body?.budget) || 1500));
+  const priority = String(req.body?.priority || 'balanced');
+  const respectLocker = req.body?.respectLocker !== false;
+
+  if (!mission || mission.length > 300) {
+    return res.status(400).json({ error: 'Describe your setup mission in under 300 characters.' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const sendEvent = data => res.write(`data: ${JSON.stringify(data)}\n\n`);
+
+  try {
+    const { payload, slots, usedAi } = await assembleLoadoutResponse({
+      req,
+      mission,
+      budget,
+      priority,
+      respectLocker,
+      onStep: stepInfo => sendEvent({ type: 'step', ...stepInfo }),
+    });
+
+    recordTelemetry({
+      feature: 'loadout',
+      query: mission,
+      latencyMs: Date.now() - startedAt,
+      usedAi: Boolean(usedAi),
+      fallback: !usedAi,
+      productIds: slots.map(s => s.product.id),
+      userId: req.user?.id,
+    });
+
+    sendEvent({ type: 'done', ...payload });
+    return res.end();
+  } catch (err) {
+    console.error('AI loadout stream error:', err);
+    sendEvent({ type: 'error', error: 'Unable to stream setup loadout right now.' });
+    return res.end();
+  }
+});
+
+router.post('/compare/debate', aiLimiter, optionalAuth, async (req, res) => {
+  const startedAt = Date.now();
+  try {
+    const { productIds, focus = '' } = req.body || {};
+    if (!Array.isArray(productIds) || productIds.length < 2 || productIds.length > 4) {
+      return res.status(400).json({ error: 'Provide between 2 and 4 productIds for expert debate.' });
+    }
+
+    const validIds = productIds.filter(id => mongoose.Types.ObjectId.isValid(String(id)));
+    if (validIds.length !== productIds.length) {
+      return res.status(400).json({ error: 'All productIds must be valid IDs.' });
+    }
+
+    const docs = await Product.find({ _id: { $in: validIds } }).lean();
+    if (docs.length < 2) {
+      return res.status(404).json({ error: 'Could not find at least two matching products.' });
+    }
+
+    const products = docs.map(formatCandidateProduct);
+    const aiProfile = await resolveAiProfile(req);
+    const { debate, usedAi } = await runCompareDebate({ products, focus, aiProfile });
+
+    recordTelemetry({
+      feature: 'compare_debate',
+      query: focus,
+      latencyMs: Date.now() - startedAt,
+      usedAi: Boolean(usedAi),
+      fallback: !usedAi,
+      productIds: validIds.map(String),
+      userId: req.user?.id,
+    });
+
+    return res.json({ products, debate, usedAi });
+  } catch (err) {
+    console.error('Compare debate error:', err);
+    return res.status(500).json({ error: 'Unable to run expert comparison debate right now.' });
+  }
+});
+
+router.post('/workspace-audit', aiLimiter, optionalAuth, async (req, res) => {
+  const startedAt = Date.now();
+  try {
+    const { imageDataUrl, prompt = '' } = req.body || {};
+    if (!imageDataUrl) {
+      return res.status(400).json({ error: 'imageDataUrl is required.' });
+    }
+
+    const allInStock = await Product.find({ stock: { $gt: 0 } })
+      .sort({ rating: -1, numReviews: -1 })
+      .limit(32)
+      .lean();
+    const { audit, usedAi } = await analyzeWorkspacePhoto({
+      imageDataUrl,
+      prompt,
+      candidates: allInStock,
+    });
+
+    const productMap = new Map(allInStock.map(p => [String(p._id), formatCandidateProduct(p)]));
+    const hydratedTiers = (audit.tiers || []).map(tier => {
+      const items = (tier.itemIds || []).map(id => productMap.get(String(id))).filter(Boolean);
+      const totalPrice = items.reduce((sum, p) => sum + Number(p.price || 0), 0);
+      return {
+        tierName: tier.tierName,
+        tagline: tier.tagline,
+        reasoning: tier.reasoning,
+        items,
+        totalPrice: Math.round(totalPrice * 100) / 100,
+      };
+    });
+
+    recordTelemetry({
+      feature: 'workspace_audit',
+      query: prompt,
+      latencyMs: Date.now() - startedAt,
+      usedAi: Boolean(usedAi),
+      fallback: !usedAi,
+      userId: req.user?.id,
+    });
+
+    return res.json({
+      detectedSetup: audit.detectedSetup,
+      scores: audit.scores,
+      bottlenecks: audit.bottlenecks,
+      tiers: hydratedTiers,
+      usedAi,
+    });
+  } catch (err) {
+    if (err?.message?.includes('Image must be') || err?.message?.includes('signature') || err?.message?.includes('4MB')) {
+      return res.status(400).json({ error: err.message });
+    }
+    console.error('Workspace audit error:', err);
+    return res.status(500).json({ error: 'Unable to audit uploaded workspace photo right now.' });
+  }
+});
+
+router.post('/voice-transcribe', aiLimiter, optionalAuth, async (req, res) => {
+  const startedAt = Date.now();
+  try {
+    const { audioDataUrl, prompt = '' } = req.body || {};
+    if (!audioDataUrl) {
+      return res.status(400).json({ error: 'audioDataUrl is required.' });
+    }
+
+    const { text, usedAi } = await transcribeVoiceAudio({ audioDataUrl, prompt });
+
+    recordTelemetry({
+      feature: 'voice_transcribe',
+      query: text.slice(0, 100),
+      latencyMs: Date.now() - startedAt,
+      usedAi: Boolean(usedAi),
+      fallback: !usedAi,
+      userId: req.user?.id,
+    });
+
+    return res.json({ text, usedAi });
+  } catch (err) {
+    if (err?.message?.includes('Audio must be') || err?.message?.includes('signature') || err?.message?.includes('empty') || err?.message?.includes('limit')) {
+      return res.status(400).json({ error: err.message });
+    }
+    console.error('Voice transcription error:', err);
+    return res.status(500).json({ error: 'Unable to transcribe voice recording right now.' });
   }
 });
 
@@ -571,19 +857,16 @@ router.post('/loadout/swap', aiLimiter, async (req, res) => {
     const currentDoc = await Product.findById(currentProductId).lean();
     if (!currentDoc) return res.status(404).json({ error: 'Current slot product not found.' });
 
-    const allInStock = await Product.find({ stock: { $gt: 0 } }).lean();
+    const swapQuery = Product.find({ stock: { $gt: 0 } });
+    const allInStock = typeof swapQuery?.limit === 'function' ? await swapQuery.limit(120).lean() : await swapQuery.lean();
     const maxAllowedPrice = Math.max(0, Number(budget) - Number(otherSlotsTotal || 0));
     const roleMatches = allInStock.filter(p => String(p._id) !== String(currentProductId) && inferDeviceRole(p) === slotRole);
 
     let nextDoc = null;
     if (direction === 'upgrade') {
-      nextDoc = roleMatches
-        .filter(p => p.price > currentDoc.price && p.price <= maxAllowedPrice)
-        .sort((a, b) => a.price - b.price)[0];
+      nextDoc = roleMatches.filter(p => p.price > currentDoc.price && p.price <= maxAllowedPrice).sort((a, b) => a.price - b.price)[0];
     } else {
-      nextDoc = roleMatches
-        .filter(p => p.price < currentDoc.price)
-        .sort((a, b) => b.price - a.price)[0];
+      nextDoc = roleMatches.filter(p => p.price < currentDoc.price).sort((a, b) => b.price - a.price)[0];
     }
 
     if (!nextDoc) {
@@ -615,9 +898,7 @@ router.post('/compatibility', aiLimiter, optionalAuth, async (req, res) => {
   const startedAt = Date.now();
   try {
     const { productIds = [] } = req.body || {};
-    const validIds = Array.isArray(productIds)
-      ? productIds.filter(id => mongoose.Types.ObjectId.isValid(String(id))).slice(0, 12)
-      : [];
+    const validIds = Array.isArray(productIds) ? productIds.filter(id => mongoose.Types.ObjectId.isValid(String(id))).slice(0, 12) : [];
 
     const items = validIds.length ? await Product.find({ _id: { $in: validIds } }).lean() : [];
     const ownedGear = await resolveOwnedGear(req);
@@ -687,7 +968,7 @@ router.post('/visual-search', aiLimiter, async (req, res) => {
       usedAi,
     });
   } catch (err) {
-    if (err?.message?.includes('Image must be') || err?.message?.includes('4MB')) {
+    if (err?.message?.includes('Image must be') || err?.message?.includes('signature') || err?.message?.includes('4MB')) {
       return res.status(400).json({ error: err.message });
     }
     console.error('Visual search error:', err);
@@ -724,9 +1005,7 @@ router.post('/support-device', aiLimiter, optionalAuth, async (req, res) => {
       return res.status(404).json({ error: 'Order not found for your account.' });
     }
 
-    const product = mongoose.Types.ObjectId.isValid(String(productId))
-      ? await Product.findById(productId).lean()
-      : null;
+    const product = mongoose.Types.ObjectId.isValid(String(productId)) ? await Product.findById(productId).lean() : null;
 
     const orderItem = (order.items || []).find(i => String(i.productId) === String(productId));
     if (!product && !orderItem) {

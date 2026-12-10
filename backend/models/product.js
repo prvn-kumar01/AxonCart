@@ -109,10 +109,17 @@ const productSchema = new mongoose.Schema({
     unique: true,
     sparse: true,
   },
+  embedding: {
+    type: [Number],
+    select: false,
+    default: undefined,
+  },
 });
 
 productSchema.index({ name: 'text', description: 'text', brand: 'text', category: 'text' });
 productSchema.index({ category: 1, price: 1 });
+productSchema.index({ stock: 1 });
+productSchema.index({ deviceRole: 1, stock: 1, rating: -1 });
 
 const PINECONE_SYNC_FIELDS = ['name', 'description', 'category', 'brand', 'price', 'image'];
 

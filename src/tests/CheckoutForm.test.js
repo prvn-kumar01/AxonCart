@@ -33,16 +33,7 @@ describe('<CheckoutForm />', () => {
   it('validates customer info before initializing Stripe PaymentIntent', async () => {
     const onInitializePayment = jest.fn().mockResolvedValue({ clientSecret: 'pi_secret' });
 
-    render(
-      <CheckoutForm
-        onSubmit={jest.fn()}
-        stripeEnabled
-        stripePromise={{}}
-        clientSecret=""
-        onInitializePayment={onInitializePayment}
-        orderTotal={299.5}
-      />
-    );
+    render(<CheckoutForm onSubmit={jest.fn()} stripeEnabled stripePromise={{}} clientSecret="" onInitializePayment={onInitializePayment} orderTotal={299.5} />);
 
     expect(screen.queryByLabelText(/Card Number/i)).not.toBeInTheDocument();
 
@@ -65,14 +56,7 @@ describe('<CheckoutForm />', () => {
     });
 
     const { rerender } = render(
-      <CheckoutForm
-        onSubmit={onSubmit}
-        stripeEnabled
-        stripePromise={{}}
-        clientSecret=""
-        onInitializePayment={onInitializePayment}
-        orderTotal={299.5}
-      />
+      <CheckoutForm onSubmit={onSubmit} stripeEnabled stripePromise={{}} clientSecret="" onInitializePayment={onInitializePayment} orderTotal={299.5} />
     );
 
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Praveen Kumar' } });

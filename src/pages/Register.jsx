@@ -35,7 +35,7 @@ function Register() {
     try {
       const response = await apiClient.post('auth/register', { name, email, password });
       setUserProfile(response?.data?.user || { name, email });
-      window.dispatchEvent(new Event('nexus-auth-changed'));
+      window.dispatchEvent(new Event('axon-auth-changed'));
       notify({ severity: 'success', message: 'Account created! Redirecting you home…' });
       navigate('/', { replace: true });
     } catch (err) {

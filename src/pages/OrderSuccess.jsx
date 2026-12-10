@@ -26,7 +26,7 @@ function OrderSuccess() {
 
   const fallbackMeta = React.useMemo(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem('nexusLastOrder'));
+      const stored = JSON.parse(localStorage.getItem('axonLastOrder'));
       return stored || null;
     } catch (error) {
       return null;

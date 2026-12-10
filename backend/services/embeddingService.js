@@ -3,6 +3,16 @@ require('dotenv').config();
 
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { getCachedJson, setCachedJson } = require('./redisClient');
+const {
+  isMockAiMode,
+  maybeMockDelay,
+  isCircuitOpen,
+  recordProviderSuccess,
+  recordProviderFailure,
+  recordProviderCall,
+  getCallTimeoutMs,
+  withTimeout,
+} = require('./aiResilience');
 
 const EMBEDDING_MODEL = 'models/gemini-embedding-001';
 const EMBEDDING_DIMENSION = 768;
@@ -54,9 +64,28 @@ const buildEmbedRequest = (text, { taskType, title } = {}) => {
   return request;
 };
 
+const buildDeterministicMockVector = text => {
+  const vec = new Array(EMBEDDING_DIMENSION).fill(0);
+  const clean = String(text || '').toLowerCase();
+  for (let i = 0; i < clean.length; i += 1) {
+    const bucket = (clean.charCodeAt(i) * 31 + i * 7) % EMBEDDING_DIMENSION;
+    vec[bucket] += 1;
+  }
+  return normalizeVector(vec);
+};
+
 const embedText = async (text, options = {}) => {
   const trimmedText = text?.trim();
   if (!trimmedText) return null;
+
+  if (isMockAiMode()) {
+    await maybeMockDelay();
+    return buildDeterministicMockVector(trimmedText);
+  }
+
+  if (isCircuitOpen('gemini')) {
+    return null;
+  }
 
   const isQuery = options?.taskType === EMBEDDING_TASK_TYPES.RETRIEVAL_QUERY;
   const cacheKey = isQuery
@@ -73,16 +102,28 @@ const embedText = async (text, options = {}) => {
     }
   }
 
-  const response = await getEmbeddingModel().embedContent(
-    buildEmbedRequest(trimmedText, options)
-  );
+  let response;
+  try {
+    await recordProviderCall('gemini');
+    response = await withTimeout(
+      getEmbeddingModel().embedContent(buildEmbedRequest(trimmedText, options)),
+      getCallTimeoutMs(),
+      'Gemini embedContent'
+    );
+  } catch (err) {
+    recordProviderFailure('gemini', err);
+    throw err;
+  }
   const values = response?.embedding?.values;
 
   if (!Array.isArray(values) || values.length !== EMBEDDING_DIMENSION) {
-    throw new Error(
+    const mismatchErr = new Error(
       `Gemini embedding length mismatch: expected ${EMBEDDING_DIMENSION}, received ${values?.length || 0}`
     );
+    recordProviderFailure('gemini', mismatchErr);
+    throw mismatchErr;
   }
+  recordProviderSuccess('gemini');
 
   const normalized = normalizeVector(values);
   if (cacheKey && process.env.NODE_ENV !== 'test') {

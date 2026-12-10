@@ -44,8 +44,8 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     refreshUser();
     const handler = () => refreshUser();
-    window.addEventListener('nexus-auth-changed', handler);
-    return () => window.removeEventListener('nexus-auth-changed', handler);
+    window.addEventListener('axon-auth-changed', handler);
+    return () => window.removeEventListener('axon-auth-changed', handler);
   }, [refreshUser]);
 
   const setUserProfile = useCallback(profile => {
@@ -61,7 +61,7 @@ export function AuthProvider({ children }) {
       } else {
         await refreshUser();
       }
-      window.dispatchEvent(new Event('nexus-auth-changed'));
+      window.dispatchEvent(new Event('axon-auth-changed'));
       return data;
     },
     [refreshUser]
@@ -75,7 +75,7 @@ export function AuthProvider({ children }) {
       } else {
         await refreshUser();
       }
-      window.dispatchEvent(new Event('nexus-auth-changed'));
+      window.dispatchEvent(new Event('axon-auth-changed'));
       return data;
     },
     [refreshUser]
@@ -90,7 +90,7 @@ export function AuthProvider({ children }) {
       // Clear local session state even if network call fails
     }
     setUser(null);
-    window.dispatchEvent(new Event('nexus-auth-changed'));
+    window.dispatchEvent(new Event('axon-auth-changed'));
   }, []);
 
   const value = {

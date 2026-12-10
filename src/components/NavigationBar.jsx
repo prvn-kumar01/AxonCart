@@ -34,6 +34,9 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import DevicesOtherIcon from '@mui/icons-material/DevicesOther';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import MicIcon from '@mui/icons-material/Mic';
+import StopIcon from '@mui/icons-material/Stop';
+import CameraEnhanceIcon from '@mui/icons-material/CameraEnhance';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import CloseIcon from '@mui/icons-material/Close';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -42,11 +45,13 @@ import SearchResults from './SearchResults';
 import { apiClient } from '../services/apiClient';
 import { useNotifier } from '../context/NotificationProvider';
 import { useAuth } from '../context/AuthContext';
+import { startAudioCapture } from '../utils/voiceRecorder';
 
 const navLinks = [
   { label: 'Home', to: '/', icon: <HomeRoundedIcon fontSize="small" /> },
   { label: 'Shop', to: '/shop', icon: <StorefrontIcon fontSize="small" /> },
   { label: 'Setup Builder', to: '/setup-builder', icon: <AutoAwesomeIcon fontSize="small" /> },
+  { label: 'Desk Audit', to: '/workspace-audit', icon: <CameraEnhanceIcon fontSize="small" /> },
   { label: 'Gear Locker', to: '/gear-locker', icon: <DevicesOtherIcon fontSize="small" /> },
   { label: 'About', to: '/about', icon: <InfoOutlinedIcon fontSize="small" /> },
   { label: 'Support', to: '/support', icon: <SupportAgentIcon fontSize="small" /> },
@@ -66,6 +71,8 @@ function NavigationBar({ cartItemCount }) {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [searchResults, setSearchResults] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
+  const [recordingVoice, setRecordingVoice] = React.useState(false);
+  const voiceRecorderRef = React.useRef(null);
   const searchBarRef = React.useRef(null);
   const searchResultsRef = React.useRef(null);
   const mobileSearchFieldRef = React.useRef(null);
@@ -127,6 +134,36 @@ function NavigationBar({ cartItemCount }) {
     await logout();
     notify({ severity: 'success', message: 'Signed out successfully.' });
     navigate('/');
+  };
+
+  const handleHeaderVoiceSearch = async () => {
+    if (recordingVoice && voiceRecorderRef.current) {
+      setRecordingVoice(false);
+      setLoading(true);
+      try {
+        const audioDataUrl = await voiceRecorderRef.current.stop();
+        voiceRecorderRef.current = null;
+        const { data } = await apiClient.post('ai/voice-transcribe', { audioDataUrl });
+        const transcript = String(data?.text || '').trim();
+        if (transcript) {
+          setSearchQuery(transcript);
+          debouncedSearch(transcript);
+          notify({ severity: 'success', message: `Heard: "${transcript}"` });
+        }
+      } catch (err) {
+        notify({ severity: 'error', message: err?.response?.data?.error || err?.message || 'Voice search failed.' });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    try {
+      voiceRecorderRef.current = await startAudioCapture();
+      setRecordingVoice(true);
+    } catch (err) {
+      notify({ severity: 'info', message: err?.message || 'Microphone access unavailable.' });
+    }
   };
 
   const debouncedSearch = React.useMemo(
@@ -340,7 +377,7 @@ function NavigationBar({ cartItemCount }) {
             </Menu>
             <Typography variant="h6" component="div" sx={{ flexGrow: 1, minWidth: 0 }}>
               <Link to="/" className="logo-link">
-                NEXUS ELECTRONICS
+                AXONCART
               </Link>
             </Typography>
           </>
@@ -348,10 +385,10 @@ function NavigationBar({ cartItemCount }) {
           <>
             <Typography variant="h6" component="div" sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
               <Link to="/" className="logo-link">
-                NEXUS ELECTRONICS
+                AXONCART
               </Link>
               <Typography component="span" variant="caption" sx={{ color: 'rgba(255,255,255,0.75)', whiteSpace: 'nowrap' }}>
-                Elevate Your Everyday Tech
+                Agentic AI Commerce Platform
               </Typography>
             </Typography>
             <form className="search-bar" ref={searchBarRef} onSubmit={e => e.preventDefault()}>
@@ -372,13 +409,24 @@ function NavigationBar({ cartItemCount }) {
                   }}
                 />
               )}
+              <Tooltip title={recordingVoice ? 'Stop voice search' : 'Voice search (Groq Whisper)'} arrow>
+                <IconButton
+                  size="small"
+                  color={recordingVoice ? 'secondary' : 'inherit'}
+                  aria-label="Voice search"
+                  onClick={handleHeaderVoiceSearch}
+                  sx={{ color: recordingVoice ? '#ff8a80' : 'rgba(255,255,255,0.85)', ml: 0.25 }}
+                >
+                  {recordingVoice ? <StopIcon fontSize="small" /> : <MicIcon fontSize="small" />}
+                </IconButton>
+              </Tooltip>
               <Tooltip title="Visual gear search (upload photo)" arrow>
                 <IconButton
                   size="small"
                   color="inherit"
                   aria-label="Visual gear search"
                   onClick={() => visualFileInputRef.current?.click()}
-                  sx={{ color: 'rgba(255,255,255,0.85)', ml: 0.5 }}
+                  sx={{ color: 'rgba(255,255,255,0.85)', ml: 0.25 }}
                 >
                   <PhotoCameraIcon fontSize="small" />
                 </IconButton>
@@ -494,13 +542,7 @@ function NavigationBar({ cartItemCount }) {
         </Box>
       )}
 
-      <input
-        ref={visualFileInputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        style={{ display: 'none' }}
-        onChange={handleVisualSearchFile}
-      />
+      <input ref={visualFileInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} onChange={handleVisualSearchFile} />
 
       <Dialog open={searchModalOpen} onClose={handleSearchModalClose} fullWidth maxWidth="sm">
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

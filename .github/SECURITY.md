@@ -2,7 +2,7 @@
 
 _Last updated: May 16, 2025_
 
-This document describes the security vulnerability disclosure process for the **Nexus Electronics** project. It covers supported versions, reporting guidelines, response commitments, and safe-harbor protections for security researchers.
+This document describes the security vulnerability disclosure process for **AxonCart: Agentic AI Commerce Platform**. It covers supported versions, reporting guidelines, response commitments, and safe-harbor protections for security researchers.
 
 ---
 
@@ -25,7 +25,7 @@ If you discover a security issue in our code or infrastructure, please report it
 1. **Email**:
 
    ```text
-   security@nexuselectronics.io
+   security@axoncart.io
    ```
 
 2. **Alternative Reporting**:
@@ -66,7 +66,7 @@ We welcome and appreciate good-faith security research. As long as you:
 - Do not degrade the service for other users.
 - Promptly report any issues you find to us.
 
-—you will not face legal action from the Nexus Electronics team.
+—you will not face legal action from the AxonCart team.
 
 ---
 

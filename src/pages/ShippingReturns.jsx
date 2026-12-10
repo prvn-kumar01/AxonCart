@@ -58,7 +58,7 @@ function ShippingReturns() {
           From our warehouse to your setup, on your terms
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 680 }}>
-          Precision logistics, proactive updates, and a no-drama return policy make gearing up with Nexus Electronics effortless.
+          Precision logistics, proactive updates, and a no-drama return policy make gearing up with AxonCart effortless.
         </Typography>
       </Stack>
 

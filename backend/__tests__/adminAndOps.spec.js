@@ -7,6 +7,9 @@ const jwt = require('jsonwebtoken');
 jest.mock('../models/product');
 jest.mock('../models/order');
 jest.mock('../models/aiTelemetry');
+jest.mock('../scripts/aiGroundingEval', () => ({
+  runGroundingEvals: jest.fn(),
+}));
 jest.mock('../services/groqService', () => ({
   generateSeoDescription: jest.fn(),
   shoppingAssistantReply: jest.fn(),
@@ -21,6 +24,7 @@ jest.mock('../services/groqService', () => ({
 const Product = require('../models/product');
 const Order = require('../models/order');
 const AiTelemetry = require('../models/aiTelemetry');
+const { runGroundingEvals } = require('../scripts/aiGroundingEval');
 const groqService = require('../services/groqService');
 const adminRouter = require('../routes/admin');
 const ordersRouter = require('../routes/orders');
@@ -34,8 +38,8 @@ describe('Admin Operations, Categories & Telemetry APIs', () => {
 
   beforeAll(() => {
     process.env.JWT_SECRET = 'testsecret';
-    adminToken = jwt.sign({ user: { id: 'admin1', role: 'admin', email: 'admin@nexus.test' } }, process.env.JWT_SECRET);
-    customerToken = jwt.sign({ user: { id: 'cust1', role: 'customer', email: 'cust@nexus.test' } }, process.env.JWT_SECRET);
+    adminToken = jwt.sign({ user: { id: 'admin1', role: 'admin', email: 'admin@axoncart.test' } }, process.env.JWT_SECRET);
+    customerToken = jwt.sign({ user: { id: 'cust1', role: 'customer', email: 'cust@axoncart.test' } }, process.env.JWT_SECRET);
   });
 
   beforeEach(() => {
@@ -54,7 +58,7 @@ describe('Admin Operations, Categories & Telemetry APIs', () => {
       const res1 = await request(app).get('/api/admin/overview').set('Authorization', `Bearer ${customerToken}`);
       expect(res1.status).toBe(403);
 
-      const res2 = await request(app).get('/api/orders').set('Cookie', [`nexus_auth_token=${customerToken}`]);
+      const res2 = await request(app).get('/api/orders').set('Cookie', [`axon_auth_token=${customerToken}`]);
       expect(res2.status).toBe(403);
     });
 
@@ -83,7 +87,7 @@ describe('Admin Operations, Categories & Telemetry APIs', () => {
         .mockResolvedValueOnce([{ _id: 'ultrawide crt', count: 2 }])
         .mockResolvedValueOnce([{ _id: 'loadout_bundle', count: 3 }]);
 
-      const res = await request(app).get('/api/admin/overview').set('Cookie', [`nexus_auth_token=${adminToken}`]);
+      const res = await request(app).get('/api/admin/overview').set('Cookie', [`axon_auth_token=${adminToken}`]);
 
       expect(res.status).toBe(200);
       expect(res.body.inventory.lowStockProducts).toHaveLength(1);
@@ -99,7 +103,7 @@ describe('Admin Operations, Categories & Telemetry APIs', () => {
       const res = await request(app)
         .post('/api/admin/seo-preview')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name: 'Nexus Studio 4K Monitor', description: '27-inch IPS UHD panel', category: 'electronics' });
+        .send({ name: 'AxonCart Studio 4K Monitor', description: '27-inch IPS UHD panel', category: 'electronics' });
 
       expect(res.status).toBe(200);
       expect(res.body.usedAi).toBe(true);
@@ -119,6 +123,24 @@ describe('Admin Operations, Categories & Telemetry APIs', () => {
       expect(res.status).toBe(200);
       expect(res.body.orders[0].orderNumber).toBe('FE-500600');
       expect(res.body.pagination.total).toBe(1);
+    });
+
+    it('200 → executes live AI grounding eval benchmark via POST /api/admin/run-eval', async () => {
+      runGroundingEvals.mockResolvedValueOnce({
+        passed: true,
+        failures: [],
+        metrics: { zeroHallucinationRatePct: 100, budgetCompliancePct: 100, criticBlueprintNodes: 2, debateTurns: 3 },
+      });
+      AiTelemetry.create.mockResolvedValue({ _id: 'eval-1' });
+      const res = await request(app)
+        .post('/api/admin/run-eval')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ mode: 'offline' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.passed).toBe(true);
+      expect(res.body.metrics.zeroHallucinationRatePct).toBe(100);
+      expect(res.body.metrics.budgetCompliancePct).toBe(100);
     });
   });
 

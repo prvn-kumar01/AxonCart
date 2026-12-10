@@ -62,6 +62,12 @@ const UserSchema = new mongoose.Schema({
     type: [GearLockerItemSchema],
     default: [],
   },
+  aiProfile: {
+    preferredEcosystems: { type: [String], default: [] },
+    avoidTags: { type: [String], default: [] },
+    primaryUseCase: { type: String, default: '', trim: true, maxlength: 80 },
+    budgetStyle: { type: String, enum: ['value', 'balanced', 'premium'], default: 'balanced' },
+  },
   resetPasswordTokenHash: {
     type: String,
     default: null,

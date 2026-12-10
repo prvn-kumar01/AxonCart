@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-test.describe('Nexus Electronics Storefront E2E Flow', () => {
+test.describe('AxonCart Storefront E2E Flow', () => {
   test('Loadout -> Compare -> Cart Bundle -> Demo Checkout -> My Orders', async ({ page }) => {
     const sampleProducts = [
       {
@@ -35,7 +35,7 @@ test.describe('Nexus Electronics Storefront E2E Flow', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ _id: 'u1', name: 'Praveen', email: 'praveen@nexus.test', role: 'customer' }),
+        body: JSON.stringify({ _id: 'u1', name: 'Praveen', email: 'praveen@axoncart.test', role: 'customer' }),
       })
     );
 
@@ -72,6 +72,14 @@ test.describe('Nexus Electronics Storefront E2E Flow', () => {
         status: 201,
         contentType: 'application/json',
         body: JSON.stringify({ recorded: true }),
+      })
+    );
+
+    await page.route('**/api/ai/loadout/stream', route =>
+      route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ fallback: true }),
       })
     );
 
@@ -137,7 +145,7 @@ test.describe('Nexus Electronics Storefront E2E Flow', () => {
           orders: [
             {
               orderNumber: 'FE-777888',
-              email: 'praveen@nexus.test',
+              email: 'praveen@axoncart.test',
               paymentStatus: 'demo_authorized',
               total: 1470.16,
               createdAt: new Date().toISOString(),

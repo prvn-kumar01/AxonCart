@@ -23,7 +23,7 @@ function Login() {
     try {
       const response = await apiClient.post('auth/login', { email, password });
       setUserProfile(response?.data?.user || { email });
-      window.dispatchEvent(new Event('nexus-auth-changed'));
+      window.dispatchEvent(new Event('axon-auth-changed'));
       notify({ severity: 'success', message: 'Welcome back! Redirecting…' });
       setTimeout(() => {
         window.location.href = '/';

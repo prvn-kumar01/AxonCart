@@ -203,12 +203,7 @@ function MyOrders() {
 
             return (
               <Paper key={order.orderNumber} elevation={0} sx={{ p: { xs: 2.5, md: 3.5 }, borderRadius: 4 }}>
-                <Stack
-                  direction={{ xs: 'column', md: 'row' }}
-                  justifyContent="space-between"
-                  alignItems={{ xs: 'flex-start', md: 'center' }}
-                  spacing={2}
-                >
+                <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }} spacing={2}>
                   <Box>
                     <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                       <Typography variant="h6" fontWeight={700}>

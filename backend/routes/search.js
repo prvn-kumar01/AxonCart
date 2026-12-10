@@ -100,19 +100,13 @@ router.get('/', async (req, res) => {
     const skip = (page - 1) * limit;
     const { category, minPrice, maxPrice, inStock } = req.query;
     const hasExtraFilters = Boolean(
-      (category && category !== 'all') ||
-        (minPrice !== undefined && minPrice !== '') ||
-        (maxPrice !== undefined && maxPrice !== '') ||
-        inStock === 'true'
+      (category && category !== 'all') || (minPrice !== undefined && minPrice !== '') || (maxPrice !== undefined && maxPrice !== '') || inStock === 'true'
     );
 
     // Fast path: no text query
     if (!trimmedQuery) {
       const filter = buildSearchFilter('', { category, minPrice, maxPrice, inStock });
-      const [products, total] = await Promise.all([
-        Product.find(filter).skip(skip).limit(limit).lean(),
-        Product.countDocuments(filter),
-      ]);
+      const [products, total] = await Promise.all([Product.find(filter).skip(skip).limit(limit).lean(), Product.countDocuments(filter)]);
       return res.json({
         products: formatProducts(products),
         pagination: { page, limit, total, pages: Math.ceil(total / limit) || 0 },
@@ -176,10 +170,7 @@ router.get('/', async (req, res) => {
 
     // Safe escaped regex search fallback
     const filter = buildSearchFilter(trimmedQuery, { category, minPrice, maxPrice, inStock });
-    const [products, total] = await Promise.all([
-      Product.find(filter).skip(skip).limit(limit).lean(),
-      Product.countDocuments(filter),
-    ]);
+    const [products, total] = await Promise.all([Product.find(filter).skip(skip).limit(limit).lean(), Product.countDocuments(filter)]);
 
     const formatted = formatProducts(products);
     if (formatted.length === 0) {

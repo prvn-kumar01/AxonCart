@@ -13,10 +13,7 @@ router.get('/', requireAuth, requireAdmin, async (req, res) => {
     const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const skip = (page - 1) * limit;
 
-    const [orders, total] = await Promise.all([
-      Order.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-      Order.countDocuments(),
-    ]);
+    const [orders, total] = await Promise.all([Order.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), Order.countDocuments()]);
 
     return res.json({
       orders: orders.map(order => ({
@@ -49,9 +46,7 @@ router.get('/', requireAuth, requireAdmin, async (req, res) => {
  */
 router.get('/my-orders', requireAuth, async (req, res) => {
   try {
-    const filter = req.user.email
-      ? { $or: [{ userId: req.user.id }, { email: String(req.user.email).toLowerCase() }] }
-      : { userId: req.user.id };
+    const filter = req.user.email ? { $or: [{ userId: req.user.id }, { email: String(req.user.email).toLowerCase() }] } : { userId: req.user.id };
 
     const orders = await Order.find(filter).sort({ createdAt: -1 }).lean();
     return res.json({
@@ -138,7 +133,9 @@ router.post('/track', async (req, res) => {
  */
 router.patch('/:orderNumber/status', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const orderNumber = String(req.params.orderNumber || '').trim().toUpperCase();
+    const orderNumber = String(req.params.orderNumber || '')
+      .trim()
+      .toUpperCase();
     const { statusCode } = req.body || {};
 
     const order = await Order.findOne({ orderNumber });
@@ -156,11 +153,8 @@ router.patch('/:orderNumber/status', requireAuth, requireAdmin, async (req, res)
     await order.save();
 
     const currentStatus = order.statusHistory[order.statusHistory.length - 1];
-    enqueueOrRun(
-      'emails',
-      'order-status',
-      { order: typeof order.toObject === 'function' ? order.toObject() : order, status: currentStatus },
-      data => sendOrderStatusUpdateEmail(data)
+    enqueueOrRun('emails', 'order-status', { order: typeof order.toObject === 'function' ? order.toObject() : order, status: currentStatus }, data =>
+      sendOrderStatusUpdateEmail(data)
     ).catch(() => null);
 
     return res.json({

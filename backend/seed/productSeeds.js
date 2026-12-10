@@ -545,6 +545,193 @@ const productSeeds = [
     brand: 'Razer',
     stock: 20,
   },
+  {
+    name: 'Anker 100W 3-Port USB-C GaN II Fast Charger',
+    description: 'Compact 100W Power Delivery GaN wall charger powering MacBooks, laptops, tablets, and phones simultaneously.',
+    price: 69,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/51w2v4w5SXL._AC_SL1500_.jpg',
+    brand: 'Anker',
+    stock: 60,
+    specs: {
+      ecosystem: 'Universal USB-C',
+      wattage: 100,
+      ports: ['2x USB-C PD', '1x USB-A'],
+      connectivity: ['USB-C PD 3.0'],
+      compatibilityTags: ['usb-c', 'apple-ecosystem', 'windows'],
+    },
+  },
+  {
+    name: 'CalDigit TS4 Thunderbolt 4 USB-C Hub Dock',
+    description: '18-port desktop Thunderbolt 4 dock with 98W host charging, dual 4K display support, 2.5Gb Ethernet, and SD UHS-II reader.',
+    price: 349,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/61w+9P1s1YL._AC_SL1500_.jpg',
+    brand: 'CalDigit',
+    stock: 25,
+    specs: {
+      ecosystem: 'Apple / Windows USB-C',
+      wattage: 98,
+      ports: ['Thunderbolt 4', 'HDMI / DisplayPort', '2.5GbE', 'SD UHS-II'],
+      connectivity: ['Thunderbolt 4', 'USB-C'],
+      compatibilityTags: ['usb-c', 'desk-upgrade', 'creator-rig'],
+    },
+  },
+  {
+    name: 'Anker 7-in-1 USB-C Portable Hub Adapter',
+    description: 'Slim aluminum travel USB-C hub with 4K HDMI, 100W PD pass-through, dual USB-A 3.0, and SD/microSD slots.',
+    price: 39,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/61W2X8gM0LL._AC_SL1500_.jpg',
+    brand: 'Anker',
+    stock: 80,
+    specs: {
+      ecosystem: 'Universal USB-C',
+      wattage: 100,
+      ports: ['4K HDMI', 'USB-C PD', '2x USB-A', 'SD Card'],
+      connectivity: ['USB-C'],
+      compatibilityTags: ['usb-c', 'travel', 'hdmi'],
+    },
+  },
+  {
+    name: 'Dell UltraSharp 27" 4K USB-C Hub Monitor',
+    description: '27-inch IPS Black 4K UHD monitor with 90W USB-C single-cable power delivery, ergonomic stand, and built-in Ethernet.',
+    price: 549,
+    category: 'electronics',
+    image: 'https://m.media-amazon.com/images/I/71fF34v9B6L._AC_SL1500_.jpg',
+    brand: 'Dell',
+    stock: 18,
+    specs: {
+      ecosystem: 'Apple / Windows USB-C',
+      wattage: 90,
+      ports: ['USB-C 90W', 'HDMI 2.0', 'DisplayPort'],
+      connectivity: ['USB-C', 'HDMI', 'Ethernet'],
+      displaySize: '27" 4K IPS',
+      compatibilityTags: ['usb-c', 'hdmi', 'desk-upgrade'],
+    },
+  },
+  {
+    name: 'Keychron K2 Pro Wireless Mechanical Keyboard',
+    description: 'Compact 75% hot-swappable QMK/VIA mechanical keyboard with Bluetooth 5.1 multi-host switching for Mac and Windows.',
+    price: 99,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/61y+P8c7V6L._AC_SL1500_.jpg',
+    brand: 'Keychron',
+    stock: 45,
+    specs: {
+      ecosystem: 'Mac / Windows Dual Layout',
+      wattage: 5,
+      ports: ['USB-C'],
+      connectivity: ['Bluetooth 5.1', 'USB-C Wired'],
+      compatibilityTags: ['bluetooth', 'usb-c', 'desk-upgrade'],
+    },
+  },
+  {
+    name: 'Logitech MX Master 3S Wireless Ergonomic Mouse',
+    description: 'Flagship quiet-click creator mouse with 8000 DPI Darkfield sensor, MagSpeed scroll wheel, and multi-device Bluetooth/USB-C.',
+    price: 99,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/61ni3t1ryQL._AC_SL1500_.jpg',
+    brand: 'Logitech',
+    stock: 55,
+    specs: {
+      ecosystem: 'Universal Mac / Windows',
+      wattage: 5,
+      ports: ['USB-C Charging'],
+      connectivity: ['Bluetooth', 'Logi Bolt'],
+      compatibilityTags: ['bluetooth', 'ergonomic', 'desk-upgrade'],
+    },
+  },
+  {
+    name: 'Samsung T7 Shield 2TB Portable NVMe SSD',
+    description: 'Rugged IP65 water-resistant external USB 3.2 Gen 2 SSD delivering 1,050 MB/s read/write speeds for 4K video and backups.',
+    price: 169,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/61H6n2k5kBL._AC_SL1500_.jpg',
+    brand: 'Samsung',
+    stock: 40,
+    specs: {
+      ecosystem: 'Universal USB-C',
+      wattage: 5,
+      ports: ['USB-C 3.2 Gen 2'],
+      connectivity: ['USB-C', 'USB-A'],
+      compatibilityTags: ['creator-rig', 'usb-c', 'storage'],
+    },
+  },
+  {
+    name: 'Shure MV7 USB-C & XLR Podcast Microphone',
+    description: 'Broadcast-grade dynamic vocal microphone with built-in USB-C interface, headphone monitoring, and Voice Isolation Technology.',
+    price: 249,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/71fS82wJURL._AC_SL1500_.jpg',
+    brand: 'Shure',
+    stock: 22,
+    specs: {
+      ecosystem: 'Creator Audio',
+      wattage: 5,
+      ports: ['USB-C', 'XLR', '3.5mm Headphone Monitor'],
+      connectivity: ['USB-C', 'XLR'],
+      compatibilityTags: ['creator-rig', 'usb-c', 'audio'],
+    },
+  },
+  {
+    name: 'Logitech Brio 4K Ultra HD Pro Webcam',
+    description: '4K HDR desktop webcam with RightLight 3 auto-exposure, dual noise-canceling mics, and USB-C streaming compatibility.',
+    price: 159,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/615eK6L9v8L._AC_SL1500_.jpg',
+    brand: 'Logitech',
+    stock: 30,
+    specs: {
+      ecosystem: 'Universal USB-C',
+      wattage: 5,
+      ports: ['USB-C / USB-A'],
+      connectivity: ['USB-C'],
+      compatibilityTags: ['remote-work', 'creator-rig', 'usb-c'],
+    },
+  },
+  {
+    name: 'Rain Design mStand Ergonomic Aluminum Laptop Stand',
+    description: 'Solid single-piece anodized aluminum stand elevating laptops by 5.9 inches for posture alignment and passive cooling.',
+    price: 49,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/61D0S0M1fVL._AC_SL1500_.jpg',
+    brand: 'Rain Design',
+    stock: 50,
+    specs: {
+      ecosystem: 'Universal Ergonomic',
+      wattage: 0,
+      ports: ['Rear Cable Organizer'],
+      connectivity: ['Passive Aluminum Stand'],
+      compatibilityTags: ['ergonomic', 'desk-upgrade'],
+    },
+  },
+  {
+    name: 'Belkin BoostCharge Pro 240W Braided USB-C Cable',
+    description: '2-meter double-braided USB-C to USB-C Power Delivery cable certified up to 240W charging and fast data sync.',
+    price: 29,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/61bL4fH6xWL._AC_SL1500_.jpg',
+    brand: 'Belkin',
+    stock: 100,
+    specs: { ecosystem: 'Universal USB-C', wattage: 240, ports: ['USB-C to USB-C'], connectivity: ['USB-C PD 3.1'], compatibilityTags: ['usb-c', 'charging'] },
+  },
+  {
+    name: 'Anker Soundcore Work Desk Speakerphone',
+    description: 'AI voice-enhancing USB-C and Bluetooth conference speakerphone with 360-degree microphone array and 24h battery.',
+    price: 119,
+    category: 'accessories',
+    image: 'https://m.media-amazon.com/images/I/61fY1qE9JNL._AC_SL1500_.jpg',
+    brand: 'Anker',
+    stock: 35,
+    specs: {
+      ecosystem: 'Universal Meeting',
+      wattage: 10,
+      ports: ['USB-C'],
+      connectivity: ['Bluetooth', 'USB-C'],
+      compatibilityTags: ['remote-work', 'bluetooth', 'usb-c'],
+    },
+  },
 ];
 
 const seedDB = async ({ force = false, skipIfExists = true } = {}) => {
@@ -575,8 +762,26 @@ const seedDB = async ({ force = false, skipIfExists = true } = {}) => {
       console.log(`Enriched specs/insights for ${missingSpecs.length} existing products.`);
     }
 
-    console.log(`Products already exist (count=${existingCount}). Skipping seed.`);
-    return { seeded: false, skipped: true, existingCount };
+    const existingNames = new Set((await Product.find({}, 'name').lean()).map(p => p.name));
+    const missingSeeds = productSeeds
+      .filter(item => !existingNames.has(item.name))
+      .map(item => {
+        const derived = deriveDeviceIntelligence(item);
+        return {
+          ...item,
+          deviceRole: derived.deviceRole,
+          specs: derived.specs,
+          aiInsights: derived.aiInsights,
+        };
+      });
+
+    if (missingSeeds.length) {
+      await Product.insertMany(missingSeeds, { ordered: false }).catch(() => null);
+      console.log(`Synced ${missingSeeds.length} new catalog items cleanly.`);
+    }
+
+    console.log(`Products already exist (count=${existingCount}). Skipping full reseed.`);
+    return { seeded: false, skipped: true, existingCount, addedCount: missingSeeds.length };
   }
 
   if (force) {

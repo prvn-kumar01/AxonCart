@@ -10,7 +10,7 @@ import SupportAgentIcon from '@mui/icons-material/SupportAgent';
 const termsSections = [
   {
     title: 'Using our platform',
-    copy: "Nexus Electronics delivers a curated digital storefront for premium consumer technology. By visiting our site you agree to engage respectfully, refrain from malicious activity, and only submit accurate personal details. Accounts may be suspended when suspicious behaviour is detected to keep the community safe.",
+    copy: 'AxonCart: Agentic AI Commerce Platform delivers a curated digital storefront for premium consumer technology. By visiting our site you agree to engage respectfully, refrain from malicious activity, and only submit accurate personal details. Accounts may be suspended when suspicious behaviour is detected to keep the community safe.',
     icon: <VerifiedUserIcon color="primary" fontSize="large" />,
   },
   {
@@ -44,7 +44,7 @@ function Terms() {
           The agreement that powers our partnership
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 680 }}>
-          These terms ensure every Nexus Electronics order is handled with integrity, transparency, and the level of care you expect from a premium retailer.
+          These terms ensure every AxonCart order is handled with integrity, transparency, and the level of care you expect from a premium retailer.
         </Typography>
         <Typography variant="caption" color="text.secondary">
           Last updated: April 7, 2025

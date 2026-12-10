@@ -33,7 +33,7 @@ function Privacy() {
           Your trust is the most valuable tech we protect
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 680 }}>
-          We collect only what we need to ship exceptional products and continuously improve the Nexus experience. The details below outline exactly how it
+          We collect only what we need to ship exceptional products and continuously improve the AxonCart experience. The details below outline exactly how it
           works.
         </Typography>
         <Typography variant="caption" color="text.secondary">
@@ -91,14 +91,14 @@ function Privacy() {
               Requesting access or deletion
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Email privacy@nexuselectronics.io with the subject “Data Request” and our privacy desk will validate your identity before fulfilling the request
-              within 30 days.
+              Email privacy@axoncart.io with the subject “Data Request” and our privacy desk will validate your identity before fulfilling the request within 30
+              days.
             </Typography>
           </Stack>
 
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
-              Questions about this policy? Reach out through the Support Centre or email privacy@nexuselectronics.io so we can help.
+              Questions about this policy? Reach out through the Support Centre or email privacy@axoncart.io so we can help.
             </Typography>
             <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ xs: 'center', md: 'flex-start' }}>
               <VisibilityOffIcon color="primary" fontSize="small" />

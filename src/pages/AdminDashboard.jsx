@@ -32,6 +32,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import ScienceIcon from '@mui/icons-material/Science';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotifier } from '../context/NotificationProvider';
@@ -65,6 +66,8 @@ function AdminDashboard() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [seoPreview, setSeoPreview] = useState('');
   const [seoLoading, setSeoLoading] = useState(false);
+  const [evalRunning, setEvalRunning] = useState(false);
+  const [evalReport, setEvalReport] = useState(null);
 
   const loadAdminData = useCallback(async () => {
     setLoading(true);
@@ -181,6 +184,23 @@ function AdminDashboard() {
     }
   };
 
+  const handleRunEval = async (mode = 'offline') => {
+    setEvalRunning(true);
+    try {
+      const { data } = await apiClient.post('admin/run-eval', { mode });
+      setEvalReport(data);
+      notify({
+        severity: data?.passed ? 'success' : 'warning',
+        message: data?.passed ? 'AI Grounding Benchmark passed all invariants!' : 'Eval detected invariant warnings.',
+      });
+      await loadAdminData();
+    } catch (err) {
+      notify({ severity: 'error', message: err?.response?.data?.error || 'Could not run AI eval benchmark.' });
+    } finally {
+      setEvalRunning(false);
+    }
+  };
+
   if (authLoading || loading) {
     return (
       <Container maxWidth="lg" sx={{ py: 8, textAlign: 'center' }}>
@@ -275,7 +295,10 @@ function AdminDashboard() {
               {aiStats.avgLatencyMs || 0}ms
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {aiStats.totalAiRequests || 0} tracked turns • {aiStats.fallbackRatePct || 0}% fallback
+              {aiStats.totalAiRequests || 0} turns • p95 {aiStats.p95LatencyMs || 0}ms • {aiStats.fallbackRatePct || 0}% fallback
+            </Typography>
+            <Typography variant="caption" color="success.main" sx={{ display: 'block', mt: 0.25 }}>
+              Cache {aiStats.cacheHitRatePct || 0}% ({aiStats.llmCallsSaved || 0} saved) • Fast model {aiStats.smallModelPct || 0}%
             </Typography>
           </Paper>
         </Grid>
@@ -455,6 +478,50 @@ function AdminDashboard() {
                 </Stack>
               </Grid>
             </Grid>
+
+            <Paper variant="outlined" sx={{ mt: 3, p: 2.5, borderRadius: 3 }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={2} sx={{ mb: 2 }}>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <ScienceIcon color="primary" />
+                  <Box>
+                    <Typography variant="subtitle1" fontWeight={700}>
+                      AI Grounding & Hallucination Control Tower
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Verifies zero hallucinated product IDs, budget adherence, Critic Blueprint wiring, and Debate grounding.
+                    </Typography>
+                  </Box>
+                </Stack>
+                <Stack direction="row" spacing={1}>
+                  <Button size="small" variant="outlined" disabled={evalRunning} onClick={() => handleRunEval('offline')}>
+                    {evalRunning ? 'Running…' : 'Run Deterministic Eval'}
+                  </Button>
+                  <Button size="small" variant="contained" disabled={evalRunning} onClick={() => handleRunEval('live')}>
+                    {evalRunning ? 'Running…' : 'Run Live Groq Eval'}
+                  </Button>
+                </Stack>
+              </Stack>
+
+              {evalReport && (
+                <Alert severity={evalReport.passed ? 'success' : 'warning'} sx={{ mb: 2 }}>
+                  Zero-Hallucination: <strong>{evalReport.metrics?.zeroHallucinationRatePct ?? 100}%</strong> • Budget Compliance:{' '}
+                  <strong>{evalReport.metrics?.budgetCompliancePct ?? 100}%</strong> • Critic Nodes:{' '}
+                  <strong>{evalReport.metrics?.criticBlueprintNodes ?? 0}</strong> • Debate Turns: <strong>{evalReport.metrics?.debateTurns ?? 0}</strong> (
+                  {evalReport.latencyMs}ms)
+                </Alert>
+              )}
+
+              {(aiStats.evalRuns || []).length > 0 && (
+                <Stack spacing={0.75}>
+                  {aiStats.evalRuns.map((ev, idx) => (
+                    <Stack key={idx} direction="row" justifyContent="space-between" alignItems="center">
+                      <Typography variant="caption">{ev.query}</Typography>
+                      <Chip size="small" color={ev.passed ? 'success' : 'error'} label={`${ev.passed ? 'PASS' : 'FAIL'} • ${ev.latencyMs}ms`} />
+                    </Stack>
+                  ))}
+                </Stack>
+              )}
+            </Paper>
           </Box>
         )}
       </Paper>

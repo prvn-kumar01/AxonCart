@@ -4,13 +4,13 @@ const swaggerJSDoc = require('swagger-jsdoc');
 const swaggerDefinition = {
   openapi: '3.0.0',
   info: {
-    title: 'Nexus E-Commerce Backend APIs',
+    title: 'AxonCart Backend APIs',
     version: '1.1.0',
     description:
-      'API documentation for the Nexus E-Commerce backend server. This documentation provides detailed information on all available endpoints for managing products, users, authentication, and more.',
+      'API documentation for the AxonCart: Agentic AI Commerce Platform backend server. This documentation provides detailed information on all available endpoints for managing products, users, authentication, AI agents, and checkout.',
     contact: {
-      name: 'Nexus Electronics Support',
-      email: 'support@nexuselectronics.io',
+      name: 'AxonCart Support',
+      email: 'support@axoncart.io',
     },
     license: {
       name: 'MIT License',
@@ -49,7 +49,7 @@ const swaggerDefinition = {
           description: 'Noise-cancelling wireless headphones with long battery life.',
           price: 99.99,
           category: 'Electronics',
-          brand: 'Nexus',
+          brand: 'AxonCart',
           stock: 150,
           rating: 4.7,
           numReviews: 89,
@@ -116,7 +116,7 @@ function setupSwaggerUi(app) {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Nexus E-Commerce API Docs</title>
+  <title>AxonCart: Agentic AI Commerce Platform — API Docs</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Favicons -->
   <link rel="icon" href="https://unpkg.com/swagger-ui-dist/favicon-32x32.png" sizes="32x32" />

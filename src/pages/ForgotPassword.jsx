@@ -62,16 +62,7 @@ function ForgotPassword() {
         )}
 
         <form onSubmit={handleSubmit}>
-          <TextField
-            label="Email"
-            variant="outlined"
-            fullWidth
-            margin="normal"
-            value={email}
-            type="email"
-            onChange={e => setEmail(e.target.value)}
-            required
-          />
+          <TextField label="Email" variant="outlined" fullWidth margin="normal" value={email} type="email" onChange={e => setEmail(e.target.value)} required />
 
           <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
             {loading ? (

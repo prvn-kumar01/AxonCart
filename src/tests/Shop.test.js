@@ -72,10 +72,7 @@ describe('<Shop />', () => {
     fireEvent.click(screen.getByRole('button', { name: /go to page 2/i }));
 
     await waitFor(() => {
-      expect(apiClient.get).toHaveBeenCalledWith(
-        'products',
-        expect.objectContaining({ params: expect.objectContaining({ page: 2, limit: 6 }) })
-      );
+      expect(apiClient.get).toHaveBeenCalledWith('products', expect.objectContaining({ params: expect.objectContaining({ page: 2, limit: 6 }) }));
     });
     expect(await screen.findByText('ServerPage2Item')).toBeInTheDocument();
   });

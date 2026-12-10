@@ -20,8 +20,17 @@ const queues = new Map();
 const workers = [];
 let sharedConnection = null;
 
+function isInlineQueueMode() {
+  return String(process.env.QUEUE_MODE || '').trim().toLowerCase() === 'inline';
+}
+
+function getQueueMode() {
+  if (isInlineQueueMode()) return 'inline';
+  return getQueueConnection() ? 'bullmq' : 'inline';
+}
+
 function getQueueConnection() {
-  if (process.env.NODE_ENV === 'test' || !Queue || !Redis) return null;
+  if (process.env.NODE_ENV === 'test' || isInlineQueueMode() || !Queue || !Redis) return null;
   const redisUrl = getRedisUrl();
   if (!redisUrl) return null;
   if (!sharedConnection) {
@@ -67,6 +76,10 @@ async function enqueueOrRun(queueName, jobName, payload, inlineRunner) {
 }
 
 function startQueueWorkers(processors = {}) {
+  if (isInlineQueueMode()) {
+    logger.info('QUEUE_MODE=inline active; skipping BullMQ Redis worker polling');
+    return [];
+  }
   const connection = getQueueConnection();
   if (!connection || !Worker || workers.length > 0) return [];
 
@@ -91,4 +104,6 @@ function startQueueWorkers(processors = {}) {
 module.exports = {
   enqueueOrRun,
   startQueueWorkers,
+  getQueueMode,
+  isInlineQueueMode,
 };

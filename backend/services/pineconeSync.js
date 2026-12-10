@@ -26,10 +26,13 @@ const getProductModel = () => {
 const buildVectorPayload = async (product, pineconeId) => {
   const text = `${product.name || ''}. ${product.description || ''}`.trim();
   if (!text) return null;
-  const values = await embedText(text, {
-    taskType: EMBEDDING_TASK_TYPES.RETRIEVAL_DOCUMENT,
-    title: product.name,
-  });
+  const values =
+    Array.isArray(product.embedding) && product.embedding.length > 0
+      ? product.embedding
+      : await embedText(text, {
+          taskType: EMBEDDING_TASK_TYPES.RETRIEVAL_DOCUMENT,
+          title: product.name,
+        });
   if (!Array.isArray(values) || !values.length) return null;
   return {
     id: pineconeId,

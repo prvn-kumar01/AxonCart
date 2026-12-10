@@ -4,17 +4,34 @@ const {
   CompareResultSchema,
   ProductInsightsSchema,
   LoadoutPlanSchema,
+  LoadoutCritiqueSchema,
+  WorkspaceAuditSchema,
+  CompareDebateSchema,
   CompatibilityAdviceSchema,
   VisualSearchIntentSchema,
   DeviceSupportSchema,
   parseJsonWithZod,
 } = require('./aiSchemas');
-const { deriveDeviceIntelligence, inferDeviceRole } = require('../utils/catalogSpecs');
+const { deriveDeviceIntelligence, inferDeviceRole, evaluateSetupConnections } = require('../utils/catalogSpecs');
+const { validateImageMagicBytes, validateAudioMagicBytes } = require('../utils/mediaValidation');
+const {
+  PROMPT_VERSIONS,
+  isMockAiMode,
+  maybeMockDelay,
+  getCallTimeoutMs,
+  withTimeout,
+  isCircuitOpen,
+  recordProviderSuccess,
+  recordProviderFailure,
+  recordProviderCall,
+  getProviderQuotaDecision,
+  getAiResilienceStatus,
+} = require('./aiResilience');
 require('dotenv').config();
 
 let groqClient = null;
 function getGroqClient() {
-  if (!process.env.GROQ_API_KEY) return null;
+  if (isMockAiMode() || !process.env.GROQ_API_KEY) return null;
   if (!groqClient) {
     groqClient = new Groq({ apiKey: process.env.GROQ_API_KEY });
   }
@@ -24,6 +41,7 @@ function getGroqClient() {
 const FAST_MODEL = process.env.GROQ_MODEL || 'llama-3.1-8b-instant';
 const SMART_MODEL = process.env.GROQ_SMART_MODEL || 'llama-3.3-70b-versatile';
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct';
+const WHISPER_MODEL = process.env.GROQ_WHISPER_MODEL || 'whisper-large-v3-turbo';
 const GEMINI_CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || 'gemini-2.0-flash';
 
 function sanitizeText(input, maxLength = 500) {
@@ -50,39 +68,66 @@ function checkReviewQuality(comment) {
 }
 
 async function generateText({ systemPrompt, userPrompt, model = FAST_MODEL, temperature = 0.5, maxTokens = 300 }) {
+  if (isMockAiMode()) {
+    await maybeMockDelay();
+    return null;
+  }
+
+  const groqQuota = getProviderQuotaDecision('groq');
+  const routedModel = groqQuota.preferFallback ? FAST_MODEL : model;
   const groq = getGroqClient();
-  if (groq) {
+
+  if (groq && !isCircuitOpen('groq') && !groqQuota.exhausted) {
     try {
-      const completion = await groq.chat.completions.create({
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        model,
-        temperature,
-        max_tokens: maxTokens,
-      });
+      await recordProviderCall('groq');
+      const completion = await withTimeout(
+        groq.chat.completions.create({
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          model: routedModel,
+          temperature,
+          max_tokens: maxTokens,
+        }),
+        getCallTimeoutMs(),
+        'Groq chat.completions'
+      );
       const text = completion.choices?.[0]?.message?.content?.trim();
-      if (text) return text;
+      if (text) {
+        recordProviderSuccess('groq');
+        return text;
+      }
     } catch (error) {
+      recordProviderFailure('groq', error);
       console.error('Groq completion failed:', error.message || error);
     }
   }
 
-  if (process.env.GOOGLE_AI_API_KEY) {
+  const geminiQuota = getProviderQuotaDecision('gemini');
+  if (process.env.GOOGLE_AI_API_KEY && !isCircuitOpen('gemini') && !geminiQuota.exhausted) {
     try {
+      await recordProviderCall('gemini');
       const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY);
       const gemini = genAI.getGenerativeModel({
         model: GEMINI_CHAT_MODEL,
         systemInstruction: systemPrompt,
       });
-      const result = await gemini.generateContent({
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: { temperature, maxOutputTokens: maxTokens },
-      });
+      const result = await withTimeout(
+        gemini.generateContent({
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: { temperature, maxOutputTokens: maxTokens },
+        }),
+        getCallTimeoutMs(),
+        'Gemini generateContent'
+      );
       const text = result?.response?.text?.()?.trim();
-      if (text) return text;
+      if (text) {
+        recordProviderSuccess('gemini');
+        return text;
+      }
     } catch (error) {
+      recordProviderFailure('gemini', error);
       console.error('Gemini fallback completion failed:', error.message || error);
     }
   }
@@ -91,26 +136,41 @@ async function generateText({ systemPrompt, userPrompt, model = FAST_MODEL, temp
 }
 
 async function generateStructuredJson({ systemPrompt, userPrompt, schema, model = SMART_MODEL, temperature = 0.25, maxTokens = 750 }) {
+  if (isMockAiMode()) {
+    await maybeMockDelay();
+    return { ok: false, data: null };
+  }
+
+  const groqQuota = getProviderQuotaDecision('groq');
+  const routedModel = groqQuota.preferFallback ? FAST_MODEL : model;
   const groq = getGroqClient();
-  if (groq) {
+
+  if (groq && !isCircuitOpen('groq') && !groqQuota.exhausted) {
     try {
-      const completion = await groq.chat.completions.create({
-        messages: [
-          { role: 'system', content: `${systemPrompt} Always output a valid JSON object matching the exact requested keys.` },
-          { role: 'user', content: userPrompt },
-        ],
-        model,
-        temperature,
-        max_tokens: maxTokens,
-        response_format: { type: 'json_object' },
-      });
+      await recordProviderCall('groq');
+      const completion = await withTimeout(
+        groq.chat.completions.create({
+          messages: [
+            { role: 'system', content: `${systemPrompt} Always output a valid JSON object matching the exact requested keys.` },
+            { role: 'user', content: userPrompt },
+          ],
+          model: routedModel,
+          temperature,
+          max_tokens: maxTokens,
+          response_format: { type: 'json_object' },
+        }),
+        getCallTimeoutMs(),
+        'Groq structured JSON'
+      );
       const raw = completion.choices?.[0]?.message?.content?.trim();
       const validated = parseJsonWithZod(raw, schema);
       if (validated.ok) {
+        recordProviderSuccess('groq');
         return { ok: true, data: validated.data, provider: 'groq' };
       }
       console.warn('Groq JSON validation failed, falling back:', validated.error);
     } catch (error) {
+      recordProviderFailure('groq', error);
       console.error('Groq structured JSON failed:', error.message || error);
     }
   }
@@ -228,7 +288,7 @@ async function shoppingAssistantReply({ message, products = [], history = [] }) 
   const catalogSnapshot = products.map((p, idx) => ({
     index: idx + 1,
     name: sanitizeText(p.name, 100),
-    brand: sanitizeText(p.brand || 'Nexus', 40),
+    brand: sanitizeText(p.brand || 'AxonCart', 40),
     category: sanitizeText(p.category, 40),
     price: p.price,
     stock: p.stock,
@@ -244,7 +304,7 @@ async function shoppingAssistantReply({ message, products = [], history = [] }) 
     : '';
 
   const systemPrompt = [
-    'You are the Nexus Electronics AI Shopping Concierge.',
+    'You are the AxonCart AI Shopping Concierge.',
     'ONLY recommend products present in <catalog_candidates>. Never invent prices, specs, discounts, or URLs.',
     'If <catalog_candidates> is empty, tell the user honestly and suggest adjusting their budget or category.',
     'Keep answers concise (3-5 sentences or crisp bullet points) and highlight price, key strength, and stock.',
@@ -349,7 +409,7 @@ async function compareProductsWithAi({ products = [], focus = '', priority = 'al
     return {
       id: String(p.id || p._id),
       name: sanitizeText(p.name, 100),
-      brand: sanitizeText(p.brand || 'Nexus', 40),
+      brand: sanitizeText(p.brand || 'AxonCart', 40),
       category: sanitizeText(p.category, 40),
       deviceRole: derived.deviceRole,
       ecosystem: derived.specs.ecosystem,
@@ -454,16 +514,34 @@ function buildDeterministicLoadout({ mission, budget, candidates, ownedGear = []
   };
 }
 
-async function buildSetupLoadout({ mission, budget, priority = 'balanced', candidates = [], ownedGear = [] }) {
+function formatProfileContext(aiProfile) {
+  if (!aiProfile || typeof aiProfile !== 'object') return '';
+  const parts = [];
+  if (Array.isArray(aiProfile.preferredEcosystems) && aiProfile.preferredEcosystems.length) {
+    parts.push(`Preferred Ecosystems: ${aiProfile.preferredEcosystems.join(', ')}`);
+  }
+  if (Array.isArray(aiProfile.avoidTags) && aiProfile.avoidTags.length) {
+    parts.push(`Avoid: ${aiProfile.avoidTags.join(', ')}`);
+  }
+  if (aiProfile.primaryUseCase) {
+    parts.push(`Primary Use Case: ${sanitizeText(aiProfile.primaryUseCase, 80)}`);
+  }
+  if (aiProfile.budgetStyle) {
+    parts.push(`Budget Preference: ${aiProfile.budgetStyle}`);
+  }
+  return parts.join(' | ');
+}
+
+async function buildSetupLoadout({ mission, budget, priority = 'balanced', candidates = [], ownedGear = [], aiProfile = null }) {
   const safeMission = sanitizeText(mission, 300);
   const ownedRoles = new Set(ownedGear.map(g => g.deviceRole || inferDeviceRole({ name: g.label })).filter(Boolean));
   const candidateMap = new Map(candidates.map(c => [String(c._id || c.id), c]));
 
-  const compactCandidates = candidates.slice(0, 24).map(p => ({
+  const compactCandidates = candidates.slice(0, 28).map(p => ({
     id: String(p._id || p.id),
     name: p.name,
     role: inferDeviceRole(p),
-    brand: p.brand || 'Nexus',
+    brand: p.brand || 'AxonCart',
     price: p.price,
     rating: p.rating,
     stock: p.stock,
@@ -474,13 +552,14 @@ async function buildSetupLoadout({ mission, budget, priority = 'balanced', candi
     role: g.deviceRole || 'other',
     ecosystem: g.ecosystem || 'Universal',
   }));
+  const profileSummary = formatProfileContext(aiProfile);
 
   const systemPrompt = [
-    'You are the Nexus Setup Architect. Assemble a multi-device electronics loadout using ONLY product IDs from <candidates>.',
-    'Rules: 1) Total price of selected slots MUST be <= budget. 2) Do NOT duplicate device roles already listed in <owned_gear> unless user explicitly asks to upgrade. 3) Pick 2-4 complementary roles when budget allows. 4) Output JSON: { "summary": string, "slots": [{ "slotRole": string, "productId": string, "reason": string }], "compatibilityNotes": [string] }.',
+    'You are the AxonCart Setup Architect. Assemble a multi-device electronics loadout using ONLY product IDs from <candidates>.',
+    'Rules: 1) Total price of selected slots MUST be <= budget. 2) Do NOT duplicate device roles already listed in <owned_gear> unless user explicitly asks to upgrade. 3) Pick 2-4 complementary roles (include relevant desk accessories/docks/chargers if budget remains). 4) Output JSON: { "summary": string, "slots": [{ "slotRole": string, "productId": string, "reason": string }], "compatibilityNotes": [string] }.',
   ].join(' ');
 
-  const userPrompt = `Mission: ${safeMission}\nBudget: $${budget}\nPriority: ${priority}\n<owned_gear>${JSON.stringify(compactOwned)}</owned_gear>\n<candidates>${JSON.stringify(compactCandidates)}</candidates>`;
+  const userPrompt = `Mission: ${safeMission}\nBudget: $${budget}\nPriority: ${priority}${profileSummary ? `\nBuyer Memory Profile: ${profileSummary}` : ''}\n<owned_gear>${JSON.stringify(compactOwned)}</owned_gear>\n<candidates>${JSON.stringify(compactCandidates)}</candidates>`;
 
   const res = await generateStructuredJson({
     systemPrompt,
@@ -523,6 +602,117 @@ async function buildSetupLoadout({ mission, budget, priority = 'balanced', candi
   };
 }
 
+async function buildSetupLoadoutWithCritic({
+  mission,
+  budget,
+  priority = 'balanced',
+  candidates = [],
+  ownedGear = [],
+  aiProfile = null,
+  onStep,
+}) {
+  const emitStep = (step, message) => {
+    if (typeof onStep === 'function') {
+      onStep({ step, message, timestamp: new Date().toISOString() });
+    }
+  };
+
+  emitStep('retrieve', `Scanning ${candidates.length} live in-stock items against ${ownedGear.length} Gear Locker items…`);
+
+  const { plan, usedAi } = await buildSetupLoadout({
+    mission,
+    budget,
+    priority,
+    candidates,
+    ownedGear,
+    aiProfile,
+  });
+
+  const candidateMap = new Map(candidates.map(c => [String(c._id || c.id), c]));
+  const workingSlots = [...(plan.slots || [])];
+  const selectedProducts = workingSlots.map(s => candidateMap.get(String(s.productId))).filter(Boolean);
+
+  emitStep('critic', 'Running hardware critic pass on ports, wattage headroom & accessory bottlenecks…');
+
+  const baseConnections = evaluateSetupConnections(selectedProducts, ownedGear);
+  let criticSummary = baseConnections.criticIssues[0] || 'Hardware Critic verified port, wattage, and budget balance.';
+  let currentCost = selectedProducts.reduce((sum, p) => sum + Number(p.price || 0), 0);
+  const selectedIds = new Set(selectedProducts.map(p => String(p._id || p.id)));
+
+  // Deterministic Critic auto-refinement: add needed USB-C hub/display if headroom allows strictly within budget
+  const needsHub = baseConnections.criticIssues.some(msg => /hub/i.test(msg));
+  if (needsHub) {
+    const hub = candidates.find(
+      c => !selectedIds.has(String(c._id || c.id)) && /\b(hub|dock)\b/i.test(c.name) && c.stock > 0 && currentCost + c.price <= budget
+    );
+    if (hub) {
+      workingSlots.push({
+        slotRole: 'accessory',
+        productId: String(hub._id || hub.id),
+        reason: 'Critic auto-added USB-C dock/hub so all selected devices connect cleanly.',
+      });
+      selectedProducts.push(hub);
+      selectedIds.add(String(hub._id || hub.id));
+      currentCost += hub.price;
+      criticSummary = `Hardware Critic refined bundle by adding ${hub.name} for single-cable connectivity.`;
+    }
+  }
+
+  // Optional Groq Critic second-pass verification (budget-locked & schema-checked)
+  if (getGroqClient() && selectedProducts.length > 0) {
+    const spareAccessories = candidates
+      .filter(c => !selectedIds.has(String(c._id || c.id)) && inferDeviceRole(c) === 'accessory' && c.stock > 0 && currentCost + c.price <= budget)
+      .slice(0, 6)
+      .map(c => ({ id: String(c._id || c.id), name: c.name, price: c.price }));
+
+    const critique = await generateStructuredJson({
+      systemPrompt:
+        'You are a strict Hardware Critic auditing a proposed setup. Check port bottlenecks, missing chargers/hubs, or workflow mismatches. Return JSON matching LoadoutCritiqueSchema.',
+      userPrompt: `Mission: ${sanitizeText(mission, 200)}\nRemaining Budget: $${Math.max(0, budget - currentCost)}\nSelected: ${JSON.stringify(
+        selectedProducts.map(p => ({ id: String(p._id || p.id), name: p.name, role: inferDeviceRole(p), price: p.price }))
+      )}\nOwned Gear: ${JSON.stringify(ownedGear)}\nAvailable Accessories Within Remaining Budget: ${JSON.stringify(spareAccessories)}`,
+      schema: LoadoutCritiqueSchema,
+      model: FAST_MODEL,
+      temperature: 0.2,
+      maxTokens: 320,
+    });
+
+    if (critique.ok) {
+      criticSummary = critique.data.fixesSummary || criticSummary;
+      const suggestedId = critique.data.suggestedSwapProductId;
+      if (suggestedId && candidateMap.has(suggestedId) && !selectedIds.has(suggestedId)) {
+        const extra = candidateMap.get(suggestedId);
+        if (extra && extra.stock > 0 && currentCost + extra.price <= budget) {
+          workingSlots.push({
+            slotRole: inferDeviceRole(extra),
+            productId: String(extra._id || extra.id),
+            reason: critique.data.fixesSummary || 'Added by Critic Agent to complete setup connectivity.',
+          });
+          selectedProducts.push(extra);
+        }
+      }
+    }
+  }
+
+  emitStep('verify', 'Verified budget ceiling & built interactive Hardware Blueprint Graph.');
+
+  const finalConnections = evaluateSetupConnections(selectedProducts, ownedGear);
+
+  return {
+    plan: {
+      ...plan,
+      slots: workingSlots,
+      compatibilityNotes: Array.from(new Set([...(plan.compatibilityNotes || []), criticSummary, ...finalConnections.criticIssues])),
+    },
+    blueprint: {
+      nodes: finalConnections.nodes,
+      edges: finalConnections.edges,
+    },
+    criticSummary,
+    usedAi,
+  };
+}
+
 async function explainSetupCompatibility({ items = [], ownedGear = [], deterministicReport }) {
   const result = await generateStructuredJson({
     systemPrompt:
@@ -554,47 +744,50 @@ async function explainSetupCompatibility({ items = [], ownedGear = [], determini
 }
 
 async function analyzeGearImage({ imageDataUrl, prompt = '' }) {
-  const cleanUrl = String(imageDataUrl || '').trim();
-  if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(cleanUrl)) {
-    throw new Error('Image must be a valid PNG, JPEG, or WebP base64 upload.');
-  }
-  if (cleanUrl.length > 5.5 * 1024 * 1024) {
-    throw new Error('Uploaded image exceeds the 4MB limit.');
-  }
+  const { cleanUrl } = validateImageMagicBytes(imageDataUrl);
 
   const groq = getGroqClient();
   const safePrompt = sanitizeText(prompt, 240);
 
-  if (groq) {
+  if (groq && !isCircuitOpen('groq') && !getProviderQuotaDecision('groq').exhausted) {
     try {
-      const completion = await groq.chat.completions.create({
-        model: VISION_MODEL,
-        temperature: 0.2,
-        max_tokens: 400,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'Identify the electronics device, accessory, or workspace setup in the image. Return ONLY valid JSON with keys: { "detectedDevice": string, "category": "computers|electronics|accessories", "brand": string, "keywords": [3-6 search terms], "compatibilityNeeds": [0-4 short accessory/port needs] }.',
-          },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: safePrompt || 'Identify this tech product or setup so I can find matching products and compatible gear in the store.' },
-              { type: 'image_url', image_url: { url: cleanUrl } },
-            ],
-          },
-        ],
-      });
+      await recordProviderCall('groq');
+      const completion = await withTimeout(
+        groq.chat.completions.create({
+          model: VISION_MODEL,
+          temperature: 0.2,
+          max_tokens: 400,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Identify the electronics device, accessory, or workspace setup in the image. Return ONLY valid JSON with keys: { "detectedDevice": string, "category": "computers|electronics|accessories", "brand": string, "keywords": [3-6 search terms], "compatibilityNeeds": [0-4 short accessory/port needs] }.',
+            },
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: safePrompt || 'Identify this tech product or setup so I can find matching products and compatible gear in the store.' },
+                { type: 'image_url', image_url: { url: cleanUrl } },
+              ],
+            },
+          ],
+        }),
+        getCallTimeoutMs(),
+        'Groq visual search'
+      );
 
       const raw = completion.choices?.[0]?.message?.content?.trim();
       const parsed = parseJsonWithZod(raw, VisualSearchIntentSchema);
       if (parsed.ok) {
+        recordProviderSuccess('groq');
         return { intent: parsed.data, usedAi: true };
       }
     } catch (error) {
+      recordProviderFailure('groq', error);
       console.error('Groq vision failed:', error.message || error);
     }
+  } else if (isMockAiMode()) {
+    await maybeMockDelay();
   }
 
   return {
@@ -615,7 +808,7 @@ async function generateDeviceSupport({ product, question = '', returnEligible = 
 
   const res = await generateStructuredJson({
     systemPrompt:
-      'You are Nexus Electronics post-purchase support specialist. Output JSON: { "quickStartSteps": [3 concise steps], "troubleshootingTips": [{ "issue": string, "fix": string }], "answer": "direct concise answer to customer question" }.',
+      'You are AxonCart post-purchase support specialist. Output JSON: { "quickStartSteps": [3 concise steps], "troubleshootingTips": [{ "issue": string, "fix": string }], "answer": "direct concise answer to customer question" }.',
     userPrompt: `Product: ${sanitizeText(product?.name, 120)} (${derived.deviceRole})\nSpecs: ${JSON.stringify(
       derived.specs
     )}\nReturn Window Eligible: ${returnEligible}\nQuestion: ${safeQuestion || 'How do I set this up quickly and what should I check first?'}`,
@@ -643,8 +836,8 @@ async function generateDeviceSupport({ product, question = '', returnEligible = 
         },
       ],
       answer: returnEligible
-        ? 'Your item is currently within our 30-day return window. Contact support@nexuselectronics.io with your order number if hardware diagnostics fail.'
-        : 'Standard manufacturer warranty support remains available; reach out to support@nexuselectronics.io with your order number.',
+        ? 'Your item is currently within our 30-day return window. Contact support@axoncart.io with your order number if hardware diagnostics fail.'
+        : 'Standard manufacturer warranty support remains available; reach out to support@axoncart.io with your order number.',
     },
     usedAi: false,
   };
@@ -724,7 +917,8 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
     orderStatus: null,
   };
 
-  if (!groq) {
+  if (isMockAiMode() || !groq || isCircuitOpen('groq') || getProviderQuotaDecision('groq').exhausted) {
+    await maybeMockDelay();
     const fallbackProducts = await executors.searchCatalog({ query: safeMessage });
     collected.products = fallbackProducts;
     const { reply } = await shoppingAssistantReply({ message: safeMessage, products: fallbackProducts, history });
@@ -740,7 +934,7 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
     : [];
 
   const systemPrompt = [
-    'You are Nexus Electronics AI Concierge & Setup Agent.',
+    'You are AxonCart AI Concierge & Setup Agent.',
     `User owned Gear Locker: ${ownedGear.length ? ownedGear.map(g => `${g.label} (${g.deviceRole})`).join(', ') : 'None saved'}.`,
     'ALWAYS call tools to inspect live inventory or orders—NEVER invent product names, prices, stock, or order statuses.',
     'Keep final replies crisp, structured, and actionable.',
@@ -856,10 +1050,239 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
   }
 }
 
+async function runCompareDebate({ products = [], focus = '', aiProfile = null }) {
+  const validIds = new Set(products.map(p => String(p.id || p._id)));
+  const byPrice = [...products].sort((a, b) => (a.price || 0) - (b.price || 0));
+  const byRating = [...products].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  const profileSummary = formatProfileContext(aiProfile);
+
+  const snapshot = products.map(p => {
+    const derived = deriveDeviceIntelligence(p);
+    return {
+      id: String(p.id || p._id),
+      name: p.name,
+      price: p.price,
+      rating: p.rating,
+      numReviews: p.numReviews,
+      role: derived.deviceRole,
+      specs: derived.specs,
+      description: sanitizeText(p.description, 220),
+    };
+  });
+
+  const res = await generateStructuredJson({
+    systemPrompt: [
+      'Simulate a crisp, grounded 3-persona hardware debate over ONLY the products in <products_json>.',
+      'Personas: 1) "Aria" (Travel & Battery Minimalist), 2) "Marcus" (Performance & Specs Engineer), 3) "Dev" (Value Accountant).',
+      'Output JSON with exact keys: { "turns": [{ "persona": string, "roleTitle": string, "focusProductId": string, "argument": string }], "consensusProductId": string, "confidencePct": number, "winningTradeoff": string }.',
+      'NEVER invent product IDs or prices.',
+    ].join(' '),
+    userPrompt: `${focus ? `Buyer Focus: ${sanitizeText(focus, 150)}\n` : ''}${profileSummary ? `Buyer Memory: ${profileSummary}\n` : ''}<products_json>${JSON.stringify(snapshot)}</products_json>`,
+    schema: CompareDebateSchema,
+    model: SMART_MODEL,
+    temperature: 0.35,
+    maxTokens: 850,
+  });
+
+  if (res.ok && validIds.has(res.data.consensusProductId)) {
+    const validTurns = res.data.turns.map(t => ({
+      ...t,
+      focusProductId: validIds.has(t.focusProductId) ? t.focusProductId : String(products[0].id || products[0]._id),
+    }));
+    return {
+      debate: {
+        ...res.data,
+        turns: validTurns,
+      },
+      usedAi: true,
+    };
+  }
+
+  const topRated = byRating[0] || products[0];
+  const topValue = byPrice[0] || products[0];
+  const topRatedId = String(topRated.id || topRated._id);
+  const topValueId = String(topValue.id || topValue._id);
+
+  return {
+    debate: {
+      turns: [
+        {
+          persona: 'Aria',
+          roleTitle: 'Travel & Battery Minimalist',
+          focusProductId: topValueId,
+          argument: `${topValue.name} keeps daily carry light and efficient without paying extra for unused headroom.`,
+        },
+        {
+          persona: 'Marcus',
+          roleTitle: 'Performance & Specs Engineer',
+          focusProductId: topRatedId,
+          argument: `${topRated.name} carries a ${topRated.rating || 4.5}/5 track record and stronger thermal/spec endurance for heavy sessions.`,
+        },
+        {
+          persona: 'Dev',
+          roleTitle: 'Value Accountant',
+          focusProductId: topValueId,
+          argument: `At $${Number(topValue.price || 0).toFixed(2)}, ${topValue.name} saves $${Math.max(
+            0,
+            Number(topRated.price || 0) - Number(topValue.price || 0)
+          ).toFixed(2)} you can put toward a dock or headphones.`,
+        },
+      ],
+      consensusProductId: topRatedId,
+      confidencePct: 84,
+      winningTradeoff: `${topRated.name} wins overall balanced satisfaction; choose ${topValue.name} if minimizing upfront cost.`,
+    },
+    usedAi: false,
+  };
+}
+
+async function analyzeWorkspacePhoto({ imageDataUrl, prompt = '', candidates = [] }) {
+  const { cleanUrl } = validateImageMagicBytes(imageDataUrl);
+
+  const validCandidateMap = new Map(candidates.map(c => [String(c._id || c.id), c]));
+  const compactCatalog = candidates.slice(0, 24).map(c => ({
+    id: String(c._id || c.id),
+    name: c.name,
+    role: inferDeviceRole(c),
+    category: c.category,
+    price: c.price,
+  }));
+
+  const groq = getGroqClient();
+  const safePrompt = sanitizeText(prompt, 240);
+
+  if (groq && !isCircuitOpen('groq') && !getProviderQuotaDecision('groq').exhausted) {
+    try {
+      await recordProviderCall('groq');
+      const completion = await withTimeout(
+        groq.chat.completions.create({
+          model: VISION_MODEL,
+          temperature: 0.25,
+          max_tokens: 750,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Audit this workspace/desk photo and recommend 3 upgrade tiers grounded STRICTLY in <catalog_json>. Return ONLY valid JSON: { "detectedSetup": string, "scores": { "ergonomics": 0-100, "chargingPower": 0-100, "audioFocus": 0-100, "cableReadiness": 0-100 }, "bottlenecks": [string], "tiers": [{ "tierName": "Essential Fix"|"Productivity Boost"|"Creator Dream", "tagline": string, "itemIds": [valid catalog ids], "reasoning": string }] }.',
+            },
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: `${safePrompt || 'Audit my desk workspace setup and suggest targeted hardware upgrades.'}\n<catalog_json>${JSON.stringify(compactCatalog)}</catalog_json>`,
+                },
+                { type: 'image_url', image_url: { url: cleanUrl } },
+              ],
+            },
+          ],
+        }),
+        getCallTimeoutMs(),
+        'Groq workspace audit'
+      );
+
+      const raw = completion.choices?.[0]?.message?.content?.trim();
+      const parsed = parseJsonWithZod(raw, WorkspaceAuditSchema);
+      if (parsed.ok) {
+        recordProviderSuccess('groq');
+        const sanitizedTiers = parsed.data.tiers.map(tier => ({
+          ...tier,
+          itemIds: (tier.itemIds || []).filter(id => validCandidateMap.has(String(id))).slice(0, 3),
+        }));
+        return { audit: { ...parsed.data, tiers: sanitizedTiers }, usedAi: true };
+      }
+    } catch (error) {
+      recordProviderFailure('groq', error);
+      console.error('Groq workspace audit failed:', error.message || error);
+    }
+  } else if (isMockAiMode()) {
+    await maybeMockDelay();
+  }
+
+  const pickByKeyword = pattern => candidates.find(c => pattern.test(c.name) && c.stock > 0);
+  const standOrCharger = pickByKeyword(/\b(stand|charger|gan|cable|hub)\b/i) || candidates[0];
+  const kbOrMouse = pickByKeyword(/\b(keyboard|mouse|monitor)\b/i) || candidates[1] || candidates[0];
+  const audioOrMic = pickByKeyword(/\b(wh-1000|headphones|shure|brio|dock)\b/i) || candidates[2] || candidates[0];
+
+  return {
+    audit: {
+      detectedSetup: safePrompt ? `Desk workspace focus: ${safePrompt}` : 'Laptop-centric desk workspace ready for ergonomic & power upgrades',
+      scores: {
+        ergonomics: 62,
+        chargingPower: 68,
+        audioFocus: 70,
+        cableReadiness: 58,
+      },
+      bottlenecks: [
+        'Low screen elevation causes neck strain during long coding or study sessions.',
+        'Limited single-cable USB-C power & hub connectivity for multiple peripherals.',
+      ],
+      tiers: [
+        {
+          tierName: 'Essential Fix',
+          tagline: 'Quick posture & fast charging uplift',
+          itemIds: standOrCharger ? [String(standOrCharger._id || standOrCharger.id)] : [],
+          reasoning: 'Addresses immediate ergonomics or power adapter clutter at minimal cost.',
+        },
+        {
+          tierName: 'Productivity Boost',
+          tagline: 'Ergonomic input + clearer desk layout',
+          itemIds: [standOrCharger, kbOrMouse].filter(Boolean).map(p => String(p._id || p.id)),
+          reasoning: 'Elevates workflow comfort with dedicated input/display gear.',
+        },
+        {
+          tierName: 'Creator Dream',
+          tagline: 'Studio-grade audio, dock & deep-focus setup',
+          itemIds: [standOrCharger, kbOrMouse, audioOrMic].filter(Boolean).map(p => String(p._id || p.id)),
+          reasoning: 'Combines complete docking, acoustics, and creator-ready clarity.',
+        },
+      ],
+    },
+    usedAi: false,
+  };
+}
+
+async function transcribeVoiceAudio({ audioDataUrl, prompt = '' }) {
+  const { ext, mime, buf: buffer } = validateAudioMagicBytes(audioDataUrl);
+
+  const groq = getGroqClient();
+  if (!groq || isCircuitOpen('groq') || getProviderQuotaDecision('groq').exhausted) {
+    await maybeMockDelay();
+    return { text: sanitizeText(prompt, 200) || '', usedAi: false };
+  }
+
+  try {
+    await recordProviderCall('groq');
+    const fileObj = await Groq.toFile(buffer, `voice-query.${ext}`, { type: `audio/${mime}` });
+
+    const transcription = await withTimeout(
+      groq.audio.transcriptions.create({
+        file: fileObj,
+        model: WHISPER_MODEL,
+        prompt: sanitizeText(prompt, 120) || 'AxonCart hardware search, laptops, headphones, chargers, setups.',
+        response_format: 'json',
+      }),
+      getCallTimeoutMs(),
+      'Groq Whisper transcription'
+    );
+    recordProviderSuccess('groq');
+    return {
+      text: String(transcription?.text || '').trim(),
+      usedAi: true,
+    };
+  } catch (err) {
+    recordProviderFailure('groq', err);
+    return { text: sanitizeText(prompt, 200) || '', usedAi: false };
+  }
+}
+
 module.exports = {
   FAST_MODEL,
   SMART_MODEL,
   VISION_MODEL,
+  WHISPER_MODEL,
+  PROMPT_VERSIONS,
+  getAiResilienceStatus,
   checkReviewQuality,
   generateSeoDescription,
   summarizeReviews,
@@ -867,9 +1290,13 @@ module.exports = {
   recommendBundleCategories,
   shoppingAssistantReply,
   compareProductsWithAi,
+  runCompareDebate,
   buildSetupLoadout,
+  buildSetupLoadoutWithCritic,
   explainSetupCompatibility,
   analyzeGearImage,
+  analyzeWorkspacePhoto,
+  transcribeVoiceAudio,
   generateDeviceSupport,
   runShoppingAgent,
 };

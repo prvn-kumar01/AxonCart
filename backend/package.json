@@ -1,8 +1,8 @@
 {
-  "name": "nexus-electronics-backend",
-  "displayName": "Nexus Electronics Backend",
+  "name": "axoncart-backend",
+  "displayName": "AxonCart Backend",
   "version": "1.1.1",
-  "description": "A backend server for Nexus Electronics - a MERN stack e-commerce website",
+  "description": "Backend server for AxonCart: Agentic AI Commerce Platform (MERN + Groq AI + Pinecone).",
   "main": "index.js",
   "scripts": {
     "start": "nodemon index.js",
@@ -17,7 +17,9 @@
     "sync-weaviate": "node scripts/sync-weaviate-ids.js",
     "sync-pinecone": "node scripts/sync-pinecone.js",
     "enrich-specs": "node scripts/enrich-specs.js",
+    "etl:catalog": "node scripts/etl-catalog.js",
     "eval:ai": "node scripts/aiGroundingEval.js",
+    "eval:retrieval": "node scripts/retrievalEval.js",
     "faiss-upsert": "node scripts/build-faiss-index.js",
     "faiss-search": "node scripts/search-faiss-index.js"
   },

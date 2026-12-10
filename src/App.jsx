@@ -34,6 +34,7 @@ const ShippingReturns = React.lazy(() => import('./pages/ShippingReturns'));
 const OrderTracking = React.lazy(() => import('./pages/OrderTracking'));
 const MyOrders = React.lazy(() => import('./pages/MyOrders'));
 const GearLocker = React.lazy(() => import('./pages/GearLocker'));
+const WorkspaceAudit = React.lazy(() => import('./pages/WorkspaceAudit'));
 const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
 
 function RouteLoadingFallback() {
@@ -122,7 +123,7 @@ function App() {
 
   React.useEffect(() => {
     try {
-      const storedCart = JSON.parse(localStorage.getItem('nexusCart'));
+      const storedCart = JSON.parse(localStorage.getItem('axonCart'));
       if (Array.isArray(storedCart) && storedCart.length) {
         setCart(storedCart);
       }
@@ -132,7 +133,7 @@ function App() {
   }, []);
 
   React.useEffect(() => {
-    localStorage.setItem('nexusCart', JSON.stringify(cart));
+    localStorage.setItem('axonCart', JSON.stringify(cart));
   }, [cart]);
 
   React.useEffect(() => {
@@ -159,7 +160,7 @@ function App() {
 
         let storedCartIds = [];
         try {
-          const parsed = JSON.parse(localStorage.getItem('nexusCart'));
+          const parsed = JSON.parse(localStorage.getItem('axonCart'));
           if (Array.isArray(parsed) && parsed.length) {
             storedCartIds = parsed.map(item => String(item?._id || item?.id)).filter(id => /^[a-f\d]{24}$/i.test(id));
           }
@@ -270,6 +271,8 @@ function App() {
                       <Route path="/setup-builder" element={<SetupLoadoutBuilder addToCart={addToCart} />} />
 
                       <Route path="/gear-locker" element={<GearLocker />} />
+
+                      <Route path="/workspace-audit" element={<WorkspaceAudit addToCart={addToCart} />} />
 
                       <Route path="/admin" element={<AdminDashboard />} />
 

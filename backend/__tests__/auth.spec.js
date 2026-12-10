@@ -53,7 +53,7 @@ describe('Auth API', () => {
       expect(res.status).toBe(200);
       expect(res.body.token).toBe('jwt-token');
       expect(res.body.user).toMatchObject({ name: 'Alice', email: 'alice@example.com', role: 'customer' });
-      expect(res.headers['set-cookie']?.join(';')).toContain('nexus_auth_token=jwt-token');
+      expect(res.headers['set-cookie']?.join(';')).toContain('axon_auth_token=jwt-token');
       expect(res.headers['set-cookie']?.join(';')).toContain('HttpOnly');
       expect(User.findOne).toHaveBeenCalledWith({ email: 'alice@example.com' });
       expect(bcrypt.hash).toHaveBeenCalledWith('secret123', 'salt');
@@ -87,7 +87,7 @@ describe('Auth API', () => {
       expect(res.status).toBe(200);
       expect(res.body.token).toBe('jwt-token');
       expect(res.body.user).toEqual({ id: 'uid', name: 'Tester', email: 'u@e.com', role: 'customer' });
-      expect(res.headers['set-cookie']?.join(';')).toContain('nexus_auth_token=jwt-token');
+      expect(res.headers['set-cookie']?.join(';')).toContain('axon_auth_token=jwt-token');
       expect(res.headers['set-cookie']?.join(';')).toContain('HttpOnly');
     });
 
@@ -140,7 +140,7 @@ describe('Auth API', () => {
         select: jest.fn().mockResolvedValue({ _id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'customer' }),
       });
 
-      const res = await request(app).get('/api/auth/me').set('Cookie', ['nexus_auth_token=valid-cookie-token']);
+      const res = await request(app).get('/api/auth/me').set('Cookie', ['axon_auth_token=valid-cookie-token']);
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ _id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'customer' });
     });
@@ -148,7 +148,7 @@ describe('Auth API', () => {
     it('200 → clears auth cookie on POST /api/auth/logout', async () => {
       const res = await request(app).post('/api/auth/logout');
       expect(res.status).toBe(200);
-      expect(res.headers['set-cookie']?.join(';')).toContain('nexus_auth_token=;');
+      expect(res.headers['set-cookie']?.join(';')).toContain('axon_auth_token=;');
     });
   });
 

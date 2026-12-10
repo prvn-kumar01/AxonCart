@@ -34,7 +34,7 @@ const socialLinks = [
   { icon: <XIcon />, label: 'X', href: 'https://www.x.com' },
   { icon: <GitHubIcon />, label: 'GitHub', href: 'https://github.com' },
   { icon: <LinkedInIcon />, label: 'LinkedIn', href: 'https://www.linkedin.com' },
-  { icon: <EmailIcon />, label: 'Email', href: 'mailto:support@nexuselectronics.io' },
+  { icon: <EmailIcon />, label: 'Email', href: 'mailto:support@axoncart.io' },
 ];
 
 const policyLinks = [
@@ -73,10 +73,10 @@ function Footer() {
         <Grid container spacing={5}>
           <Grid item xs={12} md={4}>
             <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '0.12em' }} gutterBottom>
-              NEXUS ELECTRONICS
+              AXONCART
             </Typography>
             <Typography variant="body2" sx={{ color: 'rgba(226,232,240,0.78)' }}>
-              Curating cutting-edge gadgets, smart home essentials, and premium accessories to help you live smarter every day.
+              Agentic AI Commerce Platform — curating intelligent hardware setups, multimodal search, and zero-regret tech every day.
             </Typography>
             <Stack direction="row" spacing={1.5} sx={{ mt: 3 }}>
               {socialLinks.map(link => (
@@ -170,7 +170,7 @@ function Footer() {
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }}>
           <Typography variant="body2" sx={{ color: 'rgba(226,232,240,0.7)' }}>
-            © {new Date().getFullYear()} Nexus Electronics. Crafted in California & powered worldwide.
+            © {new Date().getFullYear()} AxonCart: Agentic AI Commerce Platform. Crafted in California & powered worldwide.
           </Typography>
           <Stack direction="row" spacing={2} sx={{ color: 'rgba(226,232,240,0.7)', display: { xs: 'none', sm: 'flex' } }}>
             {policyLinks.map(link => (

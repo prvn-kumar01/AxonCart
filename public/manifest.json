@@ -1,9 +1,9 @@
 {
-  "short_name": "Fusion",
-  "name": "Nexus Electronics",
+  "short_name": "AxonCart",
+  "name": "AxonCart: Agentic AI Commerce Platform",
   "lang": "en",
   "dir": "ltr",
-  "description": "Nexus Electronics delivers a production-ready MERN commerce experience with curated hardware, AI recommendations, and secure checkout.",
+  "description": "AxonCart: Agentic AI Commerce Platform delivering grounded AI setup blueprints, multimodal hardware discovery, and secure checkout.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

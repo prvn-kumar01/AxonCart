@@ -415,9 +415,10 @@ router.get('/', async (req, res) => {
       req.query.sort !== undefined;
 
     if (!hasPaginationOrFilter) {
-      const products = await Product.find();
-      const formattedProducts = products.map(product => ({
-        ...product.toObject(),
+      const query = Product.find();
+      const rawProducts = typeof query?.limit === 'function' ? await query.limit(200) : await query;
+      const formattedProducts = (rawProducts || []).map(product => ({
+        ...(typeof product.toObject === 'function' ? product.toObject() : product),
         id: product._id,
       }));
       return res.json(formattedProducts);
@@ -453,10 +454,7 @@ router.get('/', async (req, res) => {
         break;
     }
 
-    const [products, total] = await Promise.all([
-      Product.find(filter).sort(sortObj).skip(skip).limit(limit).lean(),
-      Product.countDocuments(filter),
-    ]);
+    const [products, total] = await Promise.all([Product.find(filter).sort(sortObj).skip(skip).limit(limit).lean(), Product.countDocuments(filter)]);
 
     return res.json({
       products: products.map(p => ({ ...p, id: p._id })),
@@ -484,7 +482,9 @@ router.post('/validate', async (req, res) => {
   try {
     const rawIds = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 50) : [];
     if (!rawIds.length) return res.json({ products: [] });
-    const docs = await Product.find({ _id: { $in: rawIds } }).select('_id name price stock image category').lean();
+    const docs = await Product.find({ _id: { $in: rawIds } })
+      .select('_id name price stock image category')
+      .lean();
     return res.json({
       products: docs.map(p => ({ ...p, id: p._id })),
     });
@@ -525,12 +525,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
       stock: Math.floor(numericStock),
     });
 
-    enqueueOrRun(
-      'vector-sync',
-      'upsert-product',
-      { productId: String(created._id) },
-      () => ensureProductSyncedWithPinecone(created)
-    ).catch(() => null);
+    enqueueOrRun('vector-sync', 'upsert-product', { productId: String(created._id) }, () => ensureProductSyncedWithPinecone(created)).catch(() => null);
 
     return res.status(201).json({ ...created.toObject(), id: created._id });
   } catch (err) {
@@ -561,12 +556,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
     if (!updated) {
       return res.status(404).json({ error: 'Product not found' });
     }
-    enqueueOrRun(
-      'vector-sync',
-      'upsert-product',
-      { productId: String(updated._id) },
-      () => ensureProductSyncedWithPinecone(updated)
-    ).catch(() => null);
+    enqueueOrRun('vector-sync', 'upsert-product', { productId: String(updated._id) }, () => ensureProductSyncedWithPinecone(updated)).catch(() => null);
     return res.json({ ...updated.toObject(), id: updated._id });
   } catch (err) {
     if (err?.name === 'CastError') {
@@ -582,12 +572,7 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ error: 'Product not found' });
     }
-    enqueueOrRun(
-      'vector-sync',
-      'delete-product',
-      { productId: String(deleted._id) },
-      () => removeProductFromPinecone(deleted._id)
-    ).catch(() => null);
+    enqueueOrRun('vector-sync', 'delete-product', { productId: String(deleted._id) }, () => removeProductFromPinecone(deleted._id)).catch(() => null);
     return res.json({ message: 'Product deleted', id: deleted._id });
   } catch (err) {
     if (err?.name === 'CastError') {
@@ -896,26 +881,18 @@ router.post('/:id/reviews', reviewLimiter, optionalAuth, async (req, res) => {
     res.json(product);
 
     if (product.reviews.length >= 2) {
-      enqueueOrRun(
-        'ai-enrichment',
-        'enrich-product-reviews',
-        { productId: String(product._id) },
-        async () => {
-          const summary = await groqService.summarizeReviews(product.reviews).catch(() => null);
-          if (summary) {
-            await Product.updateOne({ _id: product._id }, { $set: { aiReviewSummary: summary } });
-          }
-          if (typeof groqService.generateProductInsights === 'function') {
-            const { insights } = await groqService.generateProductInsights({ product, reviews: product.reviews }).catch(() => ({}));
-            if (insights) {
-              await Product.updateOne(
-                { _id: product._id },
-                { $set: { aiInsights: { ...insights, updatedAt: new Date() } } }
-              );
-            }
+      enqueueOrRun('ai-enrichment', 'enrich-product-reviews', { productId: String(product._id) }, async () => {
+        const summary = await groqService.summarizeReviews(product.reviews).catch(() => null);
+        if (summary) {
+          await Product.updateOne({ _id: product._id }, { $set: { aiReviewSummary: summary } });
+        }
+        if (typeof groqService.generateProductInsights === 'function') {
+          const { insights } = await groqService.generateProductInsights({ product, reviews: product.reviews }).catch(() => ({}));
+          if (insights) {
+            await Product.updateOne({ _id: product._id }, { $set: { aiInsights: { ...insights, updatedAt: new Date() } } });
           }
         }
-      ).catch(err => console.error('Background enrichment scheduling failed:', err));
+      }).catch(err => console.error('Background enrichment scheduling failed:', err));
     }
   } catch (err) {
     if (err?.name === 'CastError') {

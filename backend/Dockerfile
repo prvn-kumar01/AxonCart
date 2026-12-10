@@ -18,7 +18,7 @@ RUN npm ci -w backend --include-workspace-root=false --omit=dev
 FROM node:22-alpine
 
 # Provide a human-readable description for the image
-LABEL org.opencontainers.image.description="Nexus Electronics Backend – a backend server for Nexus Electronics, a MERN-stack e-commerce website."
+LABEL org.opencontainers.image.description="AxonCart Backend – backend server for AxonCart: Agentic AI Commerce Platform."
 
 WORKDIR /app
 ENV NODE_ENV=production

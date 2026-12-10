@@ -25,7 +25,9 @@ function inferDeviceRole(product) {
   if (/\b(cameras?|gopro|eos r\d+|alpha|a7[a-z0-9]*|mirrorless)\b/.test(text)) return 'camera';
   if (/\b(oled tvs?|qled tvs?|smart tvs?|tvs?|televisions?|monitors?)\b/.test(text)) return 'tv';
   if (/\b(gaming pcs?|desktops?|cyberpowerpc|imac|towers?)\b/.test(text)) return 'desktop';
-  if (/\b(hubs?|docks?|chargers?|adapters?|cables?|mouse|mice|keyboards?|ssd|stands?|cases?|accessories)\b/.test(text)) return 'accessory';
+  if (/\b(hubs?|docks?|chargers?|adapters?|cables?|mouse|mice|keyboards?|ssd|stands?|cases?|accessories|microphones?|mics?|webcams?)\b/.test(text)) {
+    return 'accessory';
+  }
   if (/\b(laptops?|macbooks?|xps|surface laptop|gram|predator|razer blade|thinkpads?|notebooks?)\b/.test(text) || text.includes('computers')) {
     return 'laptop';
   }
@@ -199,6 +201,23 @@ function deriveRoleSpecsAndInsights(product, role, ecosystem) {
           missingInBoxNotes: 'Pair with HDMI 2.1 cables or wireless headphones for late-night viewing.',
         },
       };
+    case 'accessory':
+      return {
+        specs: {
+          ecosystem,
+          ports: ['USB-C / Thunderbolt / Bluetooth'],
+          wattage: /\b100w|140w|gan\b/i.test(name) ? 100 : /\bdock|hub\b/i.test(name) ? 85 : 15,
+          connectivity: ['USB-C', 'Plug-and-Play', 'Cross-Platform'],
+          displaySize: 'Accessory / Compact',
+          highlights: ['Setup ergonomics & workflow upgrade', 'Multi-device desk compatibility'],
+          compatibilityTags: ['usb-c', 'desk-upgrade', 'cross-platform'],
+        },
+        defaultInsights: {
+          bestFitFor: ['Completing a multi-device laptop or creator desk setup', 'Eliminating cable clutter and port bottlenecks'],
+          skipIf: ['Your primary device already satisfies this exact port or accessory need'],
+          missingInBoxNotes: 'Works smoothly alongside MacBook, Windows USB-C laptops, and mobile ecosystems.',
+        },
+      };
     default:
       return {
         specs: {
@@ -207,7 +226,7 @@ function deriveRoleSpecsAndInsights(product, role, ecosystem) {
           wattage: 0,
           connectivity: ['Universal'],
           displaySize: 'Standard',
-          highlights: ['Curated Nexus Electronics hardware'],
+          highlights: ['Curated AxonCart hardware'],
           compatibilityTags: ['universal'],
         },
         defaultInsights: {
@@ -334,6 +353,99 @@ function checkDeterministicCompatibility(items = [], ownedGear = []) {
   };
 }
 
+function evaluateSetupConnections(selectedItems = [], ownedGear = []) {
+  const nodes = [];
+  const edges = [];
+  const criticIssues = [];
+
+  const computeNodes = [];
+  const normalizedSelected = selectedItems.map(item => ({
+    ...applyDerivedIntelligence(item),
+    id: String(item._id || item.id),
+    source: 'loadout',
+  }));
+  const normalizedOwned = ownedGear.map((g, idx) => ({
+    id: `owned-${g._id || idx}`,
+    name: g.label || g.name,
+    deviceRole: g.deviceRole || inferDeviceRole({ name: g.label || g.name, category: g.category }),
+    price: 0,
+    specs: {
+      ecosystem: g.ecosystem || inferEcosystem({ name: g.label || g.name, brand: g.brand }),
+      wattage: g.deviceRole === 'laptop' ? 65 : 0,
+    },
+    source: 'locker',
+  }));
+
+  const allNodes = [...normalizedOwned, ...normalizedSelected];
+  allNodes.forEach(entry => {
+    nodes.push({
+      id: entry.id,
+      label: entry.name,
+      role: entry.deviceRole,
+      source: entry.source,
+      price: entry.price || 0,
+      ecosystem: entry.specs?.ecosystem || 'Universal',
+    });
+    if (['laptop', 'desktop', 'tablet', 'smartphone'].includes(entry.deviceRole)) {
+      computeNodes.push(entry);
+    }
+  });
+
+  const primaryHubOrCompute =
+    allNodes.find(n => /\b(dock|hub)\b/i.test(n.name)) ||
+    computeNodes.find(n => ['laptop', 'desktop'].includes(n.deviceRole)) ||
+    computeNodes[0] ||
+    allNodes[0];
+
+  if (primaryHubOrCompute) {
+    for (const node of allNodes) {
+      if (node.id === primaryHubOrCompute.id) continue;
+      const lower = String(node.name || '').toLowerCase();
+      let linkLabel = 'USB-C / Universal';
+      let status = 'verified';
+
+      if (node.deviceRole === 'audio') {
+        linkLabel = 'Bluetooth 5.3 Multipoint';
+      } else if (/\b(charger|gan|adapter|cable)\b/i.test(lower)) {
+        const watts = node.specs?.wattage || 100;
+        linkLabel = `${watts}W USB-C PD Power`;
+      } else if (node.deviceRole === 'tv' || /\bmonitor\b/i.test(lower)) {
+        linkLabel = 'USB-C Alt Mode / HDMI';
+      } else if (/\b(mouse|keyboard)\b/i.test(lower)) {
+        linkLabel = 'Bluetooth / USB-C Wireless';
+      } else if (/\b(webcam|mic|microphone|ssd)\b/i.test(lower)) {
+        linkLabel = 'High-Speed USB-C Data';
+      } else if (node.deviceRole === 'camera') {
+        linkLabel = 'USB-C / SD Workflow';
+      }
+
+      edges.push({
+        fromId: primaryHubOrCompute.id,
+        fromLabel: primaryHubOrCompute.name,
+        toId: node.id,
+        toLabel: node.name,
+        linkLabel,
+        status,
+      });
+    }
+  }
+
+  const hasMacOrUltrabook = allNodes.some(n => /\b(macbook|xps 13|gram)\b/i.test(n.name));
+  const hasPeripherals = allNodes.filter(n => n.deviceRole === 'accessory' && !/\bcharger|cable\b/i.test(n.name)).length >= 2;
+  const hasDock = allNodes.some(n => /\b(dock|hub)\b/i.test(n.name));
+  if (hasMacOrUltrabook && hasPeripherals && !hasDock) {
+    criticIssues.push('Multiple wired/desk peripherals detected alongside a thin laptop—consider a Thunderbolt/USB-C hub for single-cable docking.');
+  }
+
+  const hasDesktop = allNodes.some(n => n.deviceRole === 'desktop');
+  const hasDisplay = allNodes.some(n => n.deviceRole === 'tv' || /\bmonitor\b/i.test(n.name));
+  if (hasDesktop && !hasDisplay) {
+    criticIssues.push('Desktop tower selected without a dedicated monitor or display.');
+  }
+
+  return { nodes, edges, criticIssues };
+}
+
 module.exports = {
   DEVICE_ROLES,
   inferDeviceRole,
@@ -341,4 +453,5 @@ module.exports = {
   deriveDeviceIntelligence,
   applyDerivedIntelligence,
   checkDeterministicCompatibility,
+  evaluateSetupConnections,
 };

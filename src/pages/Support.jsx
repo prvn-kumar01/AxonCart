@@ -20,7 +20,7 @@ const faqs = [
   },
   {
     question: 'Do products come with warranties?',
-    answer: 'Most of our gear includes a 1-year manufacturer warranty. For Nexus-branded collections we extend that to 24 months automatically.',
+    answer: 'Most of our gear includes a 1-year manufacturer warranty. For AxonCart collections we extend that to 24 months automatically.',
   },
   {
     question: 'Can I speak with a product specialist before ordering?',

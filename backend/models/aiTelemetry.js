@@ -5,7 +5,21 @@ const AiTelemetrySchema = new mongoose.Schema(
     feature: {
       type: String,
       required: true,
-      enum: ['search', 'compare', 'loadout', 'chat', 'visual_search', 'compatibility', 'support_device', 'insights', 'conversion'],
+      enum: [
+        'search',
+        'compare',
+        'compare_debate',
+        'loadout',
+        'chat',
+        'visual_search',
+        'workspace_audit',
+        'voice_transcribe',
+        'compatibility',
+        'support_device',
+        'insights',
+        'conversion',
+        'eval',
+      ],
       index: true,
     },
     query: {
@@ -36,6 +50,33 @@ const AiTelemetrySchema = new mongoose.Schema(
       default: '',
       trim: true,
       maxlength: 60,
+    },
+    aiModel: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 80,
+    },
+    promptVersion: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 30,
+    },
+    cacheHit: {
+      type: Boolean,
+      default: false,
+    },
+    estimatedTokens: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    requestId: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 80,
     },
     productIds: {
       type: [String],

@@ -19,7 +19,7 @@ import {
   Stack,
   Typography,
   TextField,
-  Divider
+  Divider,
 } from '@mui/material';
 import CloudOffIcon from '@mui/icons-material/CloudOff';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -85,8 +85,8 @@ function SimilarProductsError({ onRetry }) {
               wordBreak: 'break-word',
             }}
           >
-            Recommendation service is temporarily unreachable. Configure Pinecone and Gemini keys in backend environment or retry to trigger catalog
-            fallback matching.
+            Recommendation service is temporarily unreachable. Configure Pinecone and Gemini keys in backend environment or retry to trigger catalog fallback
+            matching.
           </Paper>
         </Collapse>
       </Box>
@@ -100,7 +100,7 @@ function ProductDetails({ addToCart, cart = [] }) {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+
   const [userRating, setUserRating] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewUserName, setReviewUserName] = useState('');
@@ -109,7 +109,7 @@ function ProductDetails({ addToCart, cart = [] }) {
   const [recommended, setRecommended] = useState([]);
   const [recLoading, setRecLoading] = useState(true);
   const [similarError, setSimilarError] = useState(false);
-  
+
   const [bundle, setBundle] = useState([]);
   const [bundleLoading, setBundleLoading] = useState(true);
 
@@ -282,10 +282,10 @@ function ProductDetails({ addToCart, cart = [] }) {
     }
     setIsSubmittingReview(true);
     try {
-      const { data } = await apiClient.post(`products/${id}/reviews`, { 
-          rating: userRating || 5, 
-          comment: reviewComment, 
-          userName: reviewUserName || 'Anonymous' 
+      const { data } = await apiClient.post(`products/${id}/reviews`, {
+        rating: userRating || 5,
+        comment: reviewComment,
+        userName: reviewUserName || 'Anonymous',
       });
       setProduct(normalizeProduct(data));
       setReviewComment('');
@@ -343,7 +343,7 @@ function ProductDetails({ addToCart, cart = [] }) {
               {product.name}
             </Typography>
             <Typography variant="h6" color="text.secondary" gutterBottom>
-              Brand: {product.brand || "Nexus Electronics"}
+              Brand: {product.brand || 'AxonCart'}
             </Typography>
             <Typography variant="h6" color="text.secondary" gutterBottom>
               Category: {formatCategory(product.category)}
@@ -353,8 +353,7 @@ function ProductDetails({ addToCart, cart = [] }) {
             </Typography>
             {product.seoDescription && (
               <Typography variant="body1" sx={{ fontStyle: 'italic', color: 'text.secondary', mb: 2, p: 2, bgcolor: 'action.hover', borderRadius: 2 }}>
-                <AutoAwesomeIcon color="primary" sx={{ fontSize: 16, mr: 1, verticalAlign: 'middle' }}/>
-                "{product.seoDescription}"
+                <AutoAwesomeIcon color="primary" sx={{ fontSize: 16, mr: 1, verticalAlign: 'middle' }} />"{product.seoDescription}"
               </Typography>
             )}
             <Typography variant="body1" gutterBottom>
@@ -420,7 +419,13 @@ function ProductDetails({ addToCart, cart = [] }) {
 
       {(insightsData?.aiInsights || product?.aiInsights) && (
         <Paper elevation={0} sx={{ p: 3, mt: 4, borderRadius: 3, border: '1px solid rgba(40,116,240,0.2)', bgcolor: 'rgba(40,116,240,0.03)' }}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1} sx={{ mb: 2 }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            justifyContent="space-between"
+            alignItems={{ xs: 'flex-start', sm: 'center' }}
+            spacing={1}
+            sx={{ mb: 2 }}
+          >
             <Stack direction="row" spacing={1} alignItems="center">
               <AutoAwesomeIcon color="primary" />
               <Typography variant="h6" fontWeight={700}>
@@ -489,9 +494,9 @@ function ProductDetails({ addToCart, cart = [] }) {
             <CircularProgress size={24} />
           </Box>
         ) : bundle.length === 0 ? (
-           <Typography variant="body2" color="text.secondary">
-             No compatible accessories found at the moment.
-           </Typography>
+          <Typography variant="body2" color="text.secondary">
+            No compatible accessories found at the moment.
+          </Typography>
         ) : (
           <Grid container spacing={3}>
             {bundle.map(b => (
@@ -575,7 +580,9 @@ function ProductDetails({ addToCart, cart = [] }) {
         )}
 
         <Paper elevation={2} sx={{ p: 3, mb: 4 }}>
-          <Typography variant="h6" gutterBottom>Write a Review</Typography>
+          <Typography variant="h6" gutterBottom>
+            Write a Review
+          </Typography>
           <Stack spacing={2}>
             <Box>
               <Typography component="legend">Rating</Typography>
@@ -587,24 +594,11 @@ function ProductDetails({ addToCart, cart = [] }) {
                 }}
               />
             </Box>
-            <TextField
-              label="Your Name (Optional)"
-              variant="outlined"
-              size="small"
-              value={reviewUserName}
-              onChange={(e) => setReviewUserName(e.target.value)}
-            />
-            <TextField
-              label="Review Comment"
-              variant="outlined"
-              multiline
-              rows={3}
-              value={reviewComment}
-              onChange={(e) => setReviewComment(e.target.value)}
-            />
-            <Button 
-              variant="contained" 
-              color="primary" 
+            <TextField label="Your Name (Optional)" variant="outlined" size="small" value={reviewUserName} onChange={e => setReviewUserName(e.target.value)} />
+            <TextField label="Review Comment" variant="outlined" multiline rows={3} value={reviewComment} onChange={e => setReviewComment(e.target.value)} />
+            <Button
+              variant="contained"
+              color="primary"
               onClick={submitReview}
               disabled={isSubmittingReview || !reviewComment.trim()}
               sx={{ alignSelf: 'flex-start' }}
@@ -631,11 +625,12 @@ function ProductDetails({ addToCart, cart = [] }) {
               </Box>
             ))
           ) : (
-            <Typography variant="body2" color="text.secondary">No reviews yet. Be the first to review!</Typography>
+            <Typography variant="body2" color="text.secondary">
+              No reviews yet. Be the first to review!
+            </Typography>
           )}
         </Box>
       </Box>
-
     </Container>
   );
 }

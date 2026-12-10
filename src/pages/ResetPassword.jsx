@@ -121,11 +121,7 @@ function ResetPassword() {
             InputProps={{
               endAdornment: (
                 <InputAdornment position="end">
-                  <IconButton
-                    aria-label="toggle confirm password visibility"
-                    onClick={() => setShowConfirmPassword(prev => !prev)}
-                    edge="end"
-                  >
+                  <IconButton aria-label="toggle confirm password visibility" onClick={() => setShowConfirmPassword(prev => !prev)} edge="end">
                     {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
                   </IconButton>
                 </InputAdornment>

@@ -40,7 +40,7 @@ describe('<AdminDashboard />', () => {
   it('renders inventory, orders, and AI insights tabs for admin users', async () => {
     apiClient.get.mockImplementation(url => {
       if (url === 'auth/me') {
-        return Promise.resolve({ data: { _id: 'a1', email: 'admin@nexus.test', role: 'admin' } });
+        return Promise.resolve({ data: { _id: 'a1', email: 'admin@axoncart.test', role: 'admin' } });
       }
       if (url === 'admin/overview') {
         return Promise.resolve({

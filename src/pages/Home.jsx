@@ -96,7 +96,7 @@ const testimonials = [
   {
     name: 'Riley Chen',
     role: 'Content Creator',
-    quote: "Nexus Electronics curates gear I didn’t even know I needed. The quality and delivery speed are unmatched.",
+    quote: 'AxonCart curates gear I didn’t even know I needed. The quality and delivery speed are unmatched.',
   },
   {
     name: 'Morgan Patel',
@@ -354,7 +354,10 @@ function Home({ products, addToCart, error, loading }) {
               minHeight: heroHeight,
             }}
           >
-            <Chip label="Summer Tech Edit" sx={{ alignSelf: 'flex-start', bgcolor: 'rgba(255,255,255,0.2)', color: 'white', fontWeight: 600 }} />
+            <Chip
+              label="AxonCart: Agentic AI Commerce Platform"
+              sx={{ alignSelf: 'flex-start', bgcolor: 'rgba(255,255,255,0.2)', color: 'white', fontWeight: 600 }}
+            />
             <Box>
               <Typography variant={isSmall ? 'h4' : 'h3'} fontWeight={800} gutterBottom color="common.white">
                 Gear that upgrades every moment of your day.
@@ -602,7 +605,7 @@ function Home({ products, addToCart, error, loading }) {
             Loved by creators & innovators
           </Typography>
           <Typography variant="body1" color="text.secondary" textAlign="center" sx={{ mb: 4 }}>
-            Real stories from customers building their dream setups with Nexus Electronics.
+            Real stories from customers building their dream setups with AxonCart.
           </Typography>
           <Grid container spacing={3}>
             {testimonials.map(testimonial => (

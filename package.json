@@ -1,7 +1,7 @@
 {
-  "name": "nexus-electronics-frontend",
-  "displayName": "Nexus Electronics Website",
-  "description": "A fullstack ecommerce website built with React, Node.js, Express, MongoDB, and Material-UI.",
+  "name": "axoncart-frontend",
+  "displayName": "AxonCart: Agentic AI Commerce Platform",
+  "description": "AxonCart: Agentic AI Commerce Platform built with React, Vite, Material-UI, Node.js, Express, MongoDB, and Groq AI.",
   "author": "Praveen Kumar",
   "license": "MIT",
   "homepage": "/",

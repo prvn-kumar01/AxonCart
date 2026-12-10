@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
-  title: Nexus Electronics Backend APIs
+  title: AxonCart Backend APIs
   description: |
-    API documentation for the Nexus Electronics backend server. This documentation provides detailed information on all available endpoints for managing products, users, authentication, and more.
+    API documentation for the AxonCart: Agentic AI Commerce Platform backend server. This documentation provides detailed information on all available endpoints for managing products, users, authentication, AI agents, and checkout.
   version: 1.1.0
   contact:
-    email: support@nexuselectronics.io
+    email: support@axoncart.io
 servers:
   - url: http://localhost:8000
     description: Local development server

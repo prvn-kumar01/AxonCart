@@ -16,7 +16,7 @@ const logger = pino
         paths: ['req.headers.authorization', 'req.headers.cookie', '*.password', '*.token', '*.resetCode'],
         censor: '[REDACTED]',
       },
-      base: { service: 'nexus-electronics-backend' },
+      base: { service: 'axoncart-backend' },
     })
   : {
       info: (...args) => level !== 'silent' && console.log(...args),

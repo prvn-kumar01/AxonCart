@@ -40,7 +40,7 @@ describe('<AiShoppingAssistant />', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /open ai shopping assistant/i }));
-    expect(screen.getByText(/Nexus AI Concierge/i)).toBeInTheDocument();
+    expect(screen.getByText(/AxonCart AI Concierge/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Noise cancelling headphones'));
 

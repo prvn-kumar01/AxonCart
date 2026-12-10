@@ -71,6 +71,53 @@ const DeviceSupportSchema = z.object({
   answer: z.string().min(1),
 });
 
+const LoadoutCritiqueSchema = z.object({
+  passed: z.boolean(),
+  issues: z.array(z.string()).default([]),
+  fixesSummary: z.string().default('All power, port, and budget constraints verified.'),
+  suggestedSwapSlotRole: z.string().optional().default(''),
+  suggestedSwapProductId: z.string().optional().default(''),
+});
+
+const WorkspaceAuditSchema = z.object({
+  detectedSetup: z.string().min(1),
+  scores: z.object({
+    ergonomics: z.number().min(0).max(100),
+    chargingPower: z.number().min(0).max(100),
+    audioFocus: z.number().min(0).max(100),
+    cableReadiness: z.number().min(0).max(100),
+  }),
+  bottlenecks: z.array(z.string().min(1)).min(1).max(6),
+  tiers: z
+    .array(
+      z.object({
+        tierName: z.enum(['Essential Fix', 'Productivity Boost', 'Creator Dream']),
+        tagline: z.string().min(1),
+        itemIds: z.array(z.string()).default([]),
+        reasoning: z.string().min(1),
+      })
+    )
+    .min(1)
+    .max(3),
+});
+
+const CompareDebateSchema = z.object({
+  turns: z
+    .array(
+      z.object({
+        persona: z.string().min(1),
+        roleTitle: z.string().min(1),
+        focusProductId: z.string().min(1),
+        argument: z.string().min(1),
+      })
+    )
+    .min(2)
+    .max(4),
+  consensusProductId: z.string().min(1),
+  confidencePct: z.number().min(50).max(100),
+  winningTradeoff: z.string().min(1),
+});
+
 function extractJsonObject(rawText) {
   if (!rawText) return null;
   if (typeof rawText === 'object') return rawText;
@@ -111,6 +158,9 @@ module.exports = {
   CompareResultSchema,
   ProductInsightsSchema,
   LoadoutPlanSchema,
+  LoadoutCritiqueSchema,
+  WorkspaceAuditSchema,
+  CompareDebateSchema,
   CompatibilityAdviceSchema,
   VisualSearchIntentSchema,
   DeviceSupportSchema,

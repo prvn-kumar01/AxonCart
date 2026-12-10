@@ -74,7 +74,24 @@ function createRateLimiter({
   };
 }
 
+function csrfOriginCheck(allowedOrigins = []) {
+  return function originGuardMiddleware(req, res, next) {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      return next();
+    }
+    const origin = req.headers?.origin;
+    if (!origin) {
+      return next();
+    }
+    if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      return next();
+    }
+    return res.status(403).json({ error: 'Cross-origin state-changing request rejected by CSRF guard.' });
+  };
+}
+
 module.exports = {
   securityHeaders,
   createRateLimiter,
+  csrfOriginCheck,
 };

@@ -74,11 +74,8 @@ async function handleStripeEvent(event) {
       order.advanceStatus('PAYMENT_VERIFIED');
       order.markModified('statusHistory');
       await order.save();
-      enqueueOrRun(
-        'emails',
-        'order-confirmation',
-        { order: typeof order.toObject === 'function' ? order.toObject() : order },
-        data => sendOrderConfirmationEmail(data)
+      enqueueOrRun('emails', 'order-confirmation', { order: typeof order.toObject === 'function' ? order.toObject() : order }, data =>
+        sendOrderConfirmationEmail(data)
       ).catch(() => null);
       return { handled: true, orderNumber: order.orderNumber, status: order.paymentStatus };
     }

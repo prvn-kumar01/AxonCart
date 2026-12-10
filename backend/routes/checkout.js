@@ -75,11 +75,7 @@ async function reserveInventoryAtomically(normalizedItems) {
   const reserved = [];
   for (const item of normalizedItems) {
     // eslint-disable-next-line no-await-in-loop
-    const updated = await Product.findOneAndUpdate(
-      { _id: item.productId, stock: { $gte: item.quantity } },
-      { $inc: { stock: -item.quantity } },
-      { new: true }
-    );
+    const updated = await Product.findOneAndUpdate({ _id: item.productId, stock: { $gte: item.quantity } }, { $inc: { stock: -item.quantity } }, { new: true });
     if (!updated) {
       // Compensating rollback for previously reserved items
       for (const prev of reserved) {
@@ -123,9 +119,7 @@ function calculateDynamicBundleQuote(normalizedItems, productMap) {
 
   subtotal = Math.round(subtotal * 100) / 100;
   const eligibleForBundle = roles.size >= 2 && subtotal >= BUNDLE_MIN_SUBTOTAL;
-  const discountAmount = eligibleForBundle
-    ? Math.min(BUNDLE_MAX_DISCOUNT, Math.round(subtotal * BUNDLE_DISCOUNT_RATE * 100) / 100)
-    : 0;
+  const discountAmount = eligibleForBundle ? Math.min(BUNDLE_MAX_DISCOUNT, Math.round(subtotal * BUNDLE_DISCOUNT_RATE * 100) / 100) : 0;
   const total = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
 
   return {
@@ -171,12 +165,14 @@ router.post('/quote', async (req, res) => {
       });
       const candidates =
         candidateQuery && typeof candidateQuery.sort === 'function'
-          ? await candidateQuery.sort({ rating: -1, numReviews: -1 }).limit(20).lean().catch(() => [])
+          ? await candidateQuery
+              .sort({ rating: -1, numReviews: -1 })
+              .limit(20)
+              .lean()
+              .catch(() => [])
           : [];
 
-      const match =
-        candidates.find(c => targetRoles.includes(inferDeviceRole(c))) ||
-        candidates.find(c => inferDeviceRole(c) !== inferDeviceRole(products[0]));
+      const match = candidates.find(c => targetRoles.includes(inferDeviceRole(c))) || candidates.find(c => inferDeviceRole(c) !== inferDeviceRole(products[0]));
 
       if (match) {
         const potentialSubtotal = quote.subtotal + match.price;
@@ -448,11 +444,8 @@ router.post('/create-order', optionalAuth, async (req, res) => {
 
     await order.save();
 
-    enqueueOrRun(
-      'emails',
-      'order-confirmation',
-      { order: typeof order.toObject === 'function' ? order.toObject() : order },
-      data => sendOrderConfirmationEmail(data)
+    enqueueOrRun('emails', 'order-confirmation', { order: typeof order.toObject === 'function' ? order.toObject() : order }, data =>
+      sendOrderConfirmationEmail(data)
     ).catch(() => null);
 
     return res.status(201).json({

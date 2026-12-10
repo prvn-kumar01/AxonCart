@@ -23,17 +23,16 @@ import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import HistoryIcon from '@mui/icons-material/History';
 import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
+import MicIcon from '@mui/icons-material/Mic';
+import StopIcon from '@mui/icons-material/Stop';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL, apiClient } from '../services/apiClient';
 import { useGearLocker } from '../context/GearLockerContext';
 import { useCompare } from '../context/CompareContext';
 import { useAuth } from '../context/AuthContext';
+import { startAudioCapture } from '../utils/voiceRecorder';
 
-const STARTER_PROMPTS = [
-  'Best laptop under $1300',
-  'Build a WFH setup under $1600',
-  'Noise cancelling headphones',
-];
+const STARTER_PROMPTS = ['Best laptop under $1300', 'Build a WFH setup under $1600', 'Noise cancelling headphones'];
 
 const INITIAL_MESSAGE = {
   role: 'assistant',
@@ -59,6 +58,8 @@ function AiShoppingAssistant({ addToCart }) {
   const [conversationId, setConversationId] = useState(null);
   const [savedThreads, setSavedThreads] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef(null);
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
   const { gearLocker } = useGearLocker();
@@ -240,12 +241,52 @@ function AiShoppingAssistant({ addToCart }) {
     if (!Array.isArray(bundleItems) || !addToCart) return;
     bundleItems.forEach(item => addToCart(item));
     if (typeof apiClient.post === 'function') {
-      apiClient
-        .post('ai/telemetry', {
+      Promise.resolve(
+        apiClient.post('ai/telemetry', {
           conversionType: 'assistant_add',
           productIds: bundleItems.map(i => String(i._id || i.id)),
         })
-        .catch(() => null);
+      ).catch(() => null);
+    }
+  };
+
+  const handleVoiceToggle = async () => {
+    if (recording && recorderRef.current) {
+      setRecording(false);
+      setLoading(true);
+      try {
+        const audioDataUrl = await recorderRef.current.stop();
+        recorderRef.current = null;
+        const { data } = await apiClient.post('ai/voice-transcribe', { audioDataUrl });
+        const transcript = String(data?.text || '').trim();
+        if (transcript) {
+          setLoading(false);
+          await sendMessage(transcript);
+          return;
+        }
+        setMessages(prev => [
+          ...prev,
+          { role: 'assistant', content: 'Could not catch any speech—try speaking a bit closer to your mic.', products: [], bundleItems: [] },
+        ]);
+      } catch (err) {
+        setMessages(prev => [
+          ...prev,
+          { role: 'assistant', content: err?.response?.data?.error || err?.message || 'Voice transcription failed.', products: [], bundleItems: [] },
+        ]);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    try {
+      recorderRef.current = await startAudioCapture();
+      setRecording(true);
+    } catch (err) {
+      setMessages(prev => [
+        ...prev,
+        { role: 'assistant', content: err?.message || 'Microphone access unavailable in this browser.', products: [], bundleItems: [] },
+      ]);
     }
   };
 
@@ -295,7 +336,7 @@ function AiShoppingAssistant({ addToCart }) {
             <AutoAwesomeIcon />
             <Box>
               <Typography variant="subtitle1" fontWeight={700}>
-                Nexus AI Concierge
+                AxonCart AI Concierge
               </Typography>
               <Typography variant="caption" sx={{ opacity: 0.85 }}>
                 Groq Agent • Vision • Live Inventory
@@ -463,24 +504,31 @@ function AiShoppingAssistant({ addToCart }) {
           <Stack direction="row" spacing={1} alignItems="center">
             <Tooltip title="Visual Search (Upload photo of gadget or setup)">
               <span>
+                <IconButton type="button" color="primary" disabled={loading} aria-label="Visual gear search" onClick={() => fileInputRef.current?.click()}>
+                  <PhotoCameraIcon />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip title={recording ? 'Stop voice recording' : 'Voice search (Groq Whisper — English/Hinglish)'}>
+              <span>
                 <IconButton
                   type="button"
-                  color="primary"
-                  disabled={loading}
-                  aria-label="Visual gear search"
-                  onClick={() => fileInputRef.current?.click()}
+                  color={recording ? 'error' : 'primary'}
+                  disabled={loading && !recording}
+                  aria-label="Voice concierge input"
+                  onClick={handleVoiceToggle}
                 >
-                  <PhotoCameraIcon />
+                  {recording ? <StopIcon /> : <MicIcon />}
                 </IconButton>
               </span>
             </Tooltip>
             <TextField
               size="small"
               fullWidth
-              placeholder="Ask e.g. 'headphones under $400'..."
+              placeholder={recording ? 'Listening… click stop to transcribe' : "Ask e.g. 'headphones under $400'..."}
               value={input}
               onChange={e => setInput(e.target.value)}
-              disabled={loading}
+              disabled={loading || recording}
             />
             <IconButton type="submit" color="primary" disabled={loading || !input.trim()} aria-label="Send message">
               <SendIcon />

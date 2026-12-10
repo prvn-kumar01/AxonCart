@@ -33,7 +33,7 @@ function createIdempotencyKey() {
   if (typeof window !== 'undefined' && window.crypto?.randomUUID) {
     return window.crypto.randomUUID();
   }
-  return `nexus-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `axon-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function Checkout({ cartItems = [], onOrderComplete }) {
@@ -93,10 +93,7 @@ function Checkout({ cartItems = [], onOrderComplete }) {
   const useStripeElements = paymentConfig.stripeEnabled && Boolean(paymentConfig.publishableKey);
   const stripeConfigurationIncomplete = paymentConfig.stripeEnabled && !paymentConfig.publishableKey;
 
-  const stripePromise = useMemo(
-    () => (useStripeElements ? loadStripe(paymentConfig.publishableKey) : null),
-    [useStripeElements, paymentConfig.publishableKey]
-  );
+  const stripePromise = useMemo(() => (useStripeElements ? loadStripe(paymentConfig.publishableKey) : null), [useStripeElements, paymentConfig.publishableKey]);
 
   const itemsToPurchase = useMemo(
     () =>
@@ -218,7 +215,7 @@ function Checkout({ cartItems = [], onOrderComplete }) {
 
       if (data?.orderNumber) {
         try {
-          localStorage.setItem('nexusLastOrder', JSON.stringify({ orderNumber: data.orderNumber, email: normalizedEmail }));
+          localStorage.setItem('axonLastOrder', JSON.stringify({ orderNumber: data.orderNumber, email: normalizedEmail }));
         } catch (storageError) {
           console.warn('Unable to persist last order reference', storageError);
         }
@@ -330,10 +327,7 @@ function Checkout({ cartItems = [], onOrderComplete }) {
                       <ListItemAvatar>
                         <Avatar src={item.image} alt={item.name} variant="rounded" />
                       </ListItemAvatar>
-                      <ListItemText
-                        primary={item.name}
-                        secondary={`Qty ${item.quantity || 1} • $${((item.price || 0) * (item.quantity || 1)).toFixed(2)}`}
-                      />
+                      <ListItemText primary={item.name} secondary={`Qty ${item.quantity || 1} • $${((item.price || 0) * (item.quantity || 1)).toFixed(2)}`} />
                     </ListItem>
                   );
                 })}

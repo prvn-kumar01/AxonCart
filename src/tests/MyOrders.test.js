@@ -45,14 +45,14 @@ describe('<MyOrders />', () => {
   it('renders authenticated user orders via cookie session and navigates to tracking', async () => {
     apiClient.get.mockImplementation(url => {
       if (url === 'auth/me') {
-        return Promise.resolve({ data: { _id: 'u1', email: 'buyer@nexus.test', role: 'customer' } });
+        return Promise.resolve({ data: { _id: 'u1', email: 'buyer@axoncart.test', role: 'customer' } });
       }
       return Promise.resolve({
         data: {
           orders: [
             {
               orderNumber: 'FE-555123',
-              email: 'buyer@nexus.test',
+              email: 'buyer@axoncart.test',
               paymentStatus: 'paid',
               total: 499.99,
               createdAt: '2026-11-20T10:00:00.000Z',
@@ -82,6 +82,6 @@ describe('<MyOrders />', () => {
     expect(screen.getByText('Mechanical Keyboard')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Track/i }));
-    expect(mockNavigate).toHaveBeenCalledWith('/order-tracking?orderNumber=FE-555123&email=buyer%40nexus.test');
+    expect(mockNavigate).toHaveBeenCalledWith('/order-tracking?orderNumber=FE-555123&email=buyer%40axoncart.test');
   });
 });

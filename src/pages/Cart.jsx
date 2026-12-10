@@ -66,12 +66,12 @@ function Cart({ cart, setCart }) {
     if (exists) return;
     setCart([...cart, { ...companion, id: canonicalId, _id: canonicalId, quantity: 1 }]);
     if (typeof apiClient.post === 'function') {
-      apiClient
-        .post('ai/telemetry', {
+      Promise.resolve(
+        apiClient.post('ai/telemetry', {
           conversionType: 'companion_upsell',
           productIds: [String(canonicalId)],
         })
-        .catch(() => null);
+      ).catch(() => null);
     }
     notify({ severity: 'success', message: `${companion.name} added! Bundle discount unlocked.` });
   };
@@ -180,12 +180,7 @@ function Cart({ cart, setCart }) {
                   <ListItem
                     secondaryAction={
                       <Stack direction="row" spacing={1} alignItems="center">
-                        <IconButton
-                          size="small"
-                          aria-label="decrease quantity"
-                          onClick={() => updateQuantity(item.id, -1)}
-                          disabled={qty <= 1}
-                        >
+                        <IconButton size="small" aria-label="decrease quantity" onClick={() => updateQuantity(item.id, -1)} disabled={qty <= 1}>
                           <RemoveIcon fontSize="small" />
                         </IconButton>
                         <Typography variant="body2" sx={{ minWidth: 20, textAlign: 'center', fontWeight: 600 }}>
@@ -211,9 +206,7 @@ function Cart({ cart, setCart }) {
                     <ListItemText
                       primary={item.name}
                       secondary={
-                        unitPrice !== null
-                          ? `$${unitPrice.toFixed(2)}${qty > 1 ? ` × ${qty} = $${(unitPrice * qty).toFixed(2)}` : ''}`
-                          : 'Price not available'
+                        unitPrice !== null ? `$${unitPrice.toFixed(2)}${qty > 1 ? ` × ${qty} = $${(unitPrice * qty).toFixed(2)}` : ''}` : 'Price not available'
                       }
                     />
                   </ListItem>
@@ -242,7 +235,8 @@ function Cart({ cart, setCart }) {
               }
             >
               <AlertTitle>Unlock 8% Setup Bundle Savings</AlertTitle>
-              Pair your cart with <strong>{quote.suggestedCompanion.name}</strong> (${Number(quote.suggestedCompanion.price).toFixed(2)}) to unlock multi-device bundle savings.
+              Pair your cart with <strong>{quote.suggestedCompanion.name}</strong> (${Number(quote.suggestedCompanion.price).toFixed(2)}) to unlock multi-device
+              bundle savings.
             </Alert>
           )}
 

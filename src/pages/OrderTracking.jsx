@@ -135,7 +135,7 @@ function OrderTracking() {
 
   const lastOrder = React.useMemo(() => {
     try {
-      return JSON.parse(localStorage.getItem('nexusLastOrder')) || {};
+      return JSON.parse(localStorage.getItem('axonLastOrder')) || {};
     } catch (error) {
       return {};
     }
@@ -188,7 +188,7 @@ function OrderTracking() {
         setTrackingData(data);
 
         try {
-          localStorage.setItem('nexusLastOrder', JSON.stringify({ orderNumber: data.orderNumber, email: data.email }));
+          localStorage.setItem('axonLastOrder', JSON.stringify({ orderNumber: data.orderNumber, email: data.email }));
         } catch (storageError) {
           console.warn('Unable to persist last order reference', storageError);
         }
@@ -326,7 +326,7 @@ function OrderTracking() {
                   )}
                 </Stack>
                 <Typography variant="caption" color="text.secondary">
-                  Having trouble locating your ID? Search your inbox for the subject “Nexus Electronics Order Confirmation”.
+                  Having trouble locating your ID? Search your inbox for the subject “AxonCart Order Confirmation”.
                 </Typography>
               </Stack>
             </form>
@@ -342,7 +342,7 @@ function OrderTracking() {
               <Stack direction="row" spacing={1} alignItems="center">
                 <SupportAgentIcon color="primary" fontSize="small" />
                 <Typography variant="caption" color="text.secondary">
-                  support@nexuselectronics.io • +1 (833) 555-0195
+                  support@axoncart.io • +1 (833) 555-0195
                 </Typography>
               </Stack>
               {trackingData?.estimatedDelivery && (

@@ -26,8 +26,10 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import CloseIcon from '@mui/icons-material/Close';
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
+import ForumIcon from '@mui/icons-material/Forum';
 import { useCompare } from '../context/CompareContext';
 import { apiClient } from '../services/apiClient';
+import { useAuth } from '../context/AuthContext';
 
 const PRIORITIES = [
   { value: 'all', label: 'Balanced' },
@@ -39,10 +41,13 @@ const PRIORITIES = [
 
 function CompareModal({ addToCart }) {
   const { compareItems, modalOpen, closeModal, removeFromCompare } = useCompare();
+  const { user } = useAuth();
   const [priority, setPriority] = useState('all');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [debateLoading, setDebateLoading] = useState(false);
+  const [debateData, setDebateData] = useState(null);
 
   const runComparison = useCallback(
     async selectedPriority => {
@@ -64,7 +69,25 @@ function CompareModal({ addToCart }) {
     [compareItems]
   );
 
+  const runExpertDebate = async () => {
+    if (compareItems.length < 2 || debateLoading) return;
+    setDebateLoading(true);
+    try {
+      const { data } = await apiClient.post('ai/compare/debate', {
+        productIds: compareItems.map(p => String(p._id || p.id)),
+        focus: PRIORITIES.find(p => p.value === priority)?.label || '',
+        aiProfile: user?.aiProfile || null,
+      });
+      setDebateData(data?.debate || null);
+    } catch (_err) {
+      setDebateData(null);
+    } finally {
+      setDebateLoading(false);
+    }
+  };
+
   useEffect(() => {
+    setDebateData(null);
     if (modalOpen && compareItems.length >= 2) {
       runComparison(priority);
     }
@@ -88,21 +111,68 @@ function CompareModal({ addToCart }) {
       </DialogTitle>
 
       <DialogContent dividers>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 3 }}>
-          <Typography variant="subtitle2" color="text.secondary" sx={{ mr: 1 }}>
-            Optimize verdict for:
-          </Typography>
-          {PRIORITIES.map(opt => (
-            <Chip
-              key={opt.value}
-              label={opt.label}
-              color={priority === opt.value ? 'primary' : 'default'}
-              variant={priority === opt.value ? 'filled' : 'outlined'}
-              clickable
-              onClick={() => setPriority(opt.value)}
-            />
-          ))}
+        <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 3 }} spacing={1}>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Typography variant="subtitle2" color="text.secondary" sx={{ mr: 1 }}>
+              Optimize verdict for:
+            </Typography>
+            {PRIORITIES.map(opt => (
+              <Chip
+                key={opt.value}
+                label={opt.label}
+                color={priority === opt.value ? 'primary' : 'default'}
+                variant={priority === opt.value ? 'filled' : 'outlined'}
+                clickable
+                onClick={() => setPriority(opt.value)}
+              />
+            ))}
+          </Stack>
+          <Button
+            size="small"
+            variant="outlined"
+            color="secondary"
+            startIcon={<ForumIcon fontSize="small" />}
+            onClick={runExpertDebate}
+            disabled={debateLoading || compareItems.length < 2}
+          >
+            {debateLoading ? 'Debating…' : 'Run Expert Debate'}
+          </Button>
         </Stack>
+
+        {debateData && (
+          <Paper variant="outlined" sx={{ p: 2.5, mb: 3, borderRadius: 3, bgcolor: 'rgba(245, 0, 87, 0.04)', borderColor: 'secondary.light' }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <ForumIcon color="secondary" fontSize="small" />
+                <Typography variant="subtitle1" fontWeight={700}>
+                  Multi-Persona Expert Debate
+                </Typography>
+              </Stack>
+              <Chip size="small" color="secondary" label={`Consensus Confidence: ${debateData.confidencePct || 85}%`} />
+            </Stack>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 1.5 }}>
+              {(debateData.turns || []).map((turn, idx) => {
+                const pick = displayedProducts.find(p => String(p._id || p.id) === turn.focusProductId);
+                return (
+                  <Paper key={`${turn.persona}-${idx}`} variant="outlined" sx={{ p: 1.5, flex: 1, borderRadius: 2 }}>
+                    <Typography variant="caption" color="secondary" fontWeight={700}>
+                      {turn.persona} — {turn.roleTitle}
+                    </Typography>
+                    <Typography variant="subtitle2" fontWeight={700}>
+                      Backs: {pick?.name || 'Candidate'}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                      {turn.argument}
+                    </Typography>
+                  </Paper>
+                );
+              })}
+            </Stack>
+            <Alert severity="info">
+              <strong>Consensus Verdict:</strong> {debateData.winningTradeoff}
+            </Alert>
+          </Paper>
+        )}
 
         {loading ? (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 4, justifyContent: 'center' }}>
@@ -130,8 +200,7 @@ function CompareModal({ addToCart }) {
               <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
                 <EmojiEventsIcon color="warning" />
                 <Typography variant="subtitle1" fontWeight={700}>
-                  Top Pick:{' '}
-                  {displayedProducts.find(p => String(p._id || p.id) === structured.winnerProductId)?.name || 'Recommended Option'}
+                  Top Pick: {displayedProducts.find(p => String(p._id || p.id) === structured.winnerProductId)?.name || 'Recommended Option'}
                 </Typography>
               </Stack>
               <Typography variant="body2" sx={{ mb: 1.5 }}>
@@ -254,12 +323,12 @@ function CompareModal({ addToCart }) {
                       onClick={() => {
                         addToCart?.(p);
                         if (typeof apiClient.post === 'function') {
-                          apiClient
-                            .post('ai/telemetry', {
+                          Promise.resolve(
+                            apiClient.post('ai/telemetry', {
                               conversionType: 'compare_cart',
                               productIds: [String(p._id || p.id)],
                             })
-                            .catch(() => null);
+                          ).catch(() => null);
                         }
                       }}
                     >
