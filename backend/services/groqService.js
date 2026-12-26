@@ -38,10 +38,39 @@ function getGroqClient() {
   return groqClient;
 }
 
-const FAST_MODEL = process.env.GROQ_MODEL || 'llama-3.1-8b-instant';
-const SMART_MODEL = process.env.GROQ_SMART_MODEL || 'llama-3.3-70b-versatile';
-const VISION_MODEL = process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct';
-const WHISPER_MODEL = process.env.GROQ_WHISPER_MODEL || 'whisper-large-v3-turbo';
+const DEFAULT_FAST_MODEL = 'openai/gpt-oss-20b';
+const DEFAULT_SMART_MODEL = 'openai/gpt-oss-120b';
+const DEFAULT_VISION_MODEL = 'qwen/qwen3.8-27b';
+
+const RETIRED_GROQ_MODELS = new Map([
+  ['llama-3.1-8b-instant', DEFAULT_FAST_MODEL],
+  ['llama-3-8b-8192', DEFAULT_FAST_MODEL],
+  ['llama3-8b-8192', DEFAULT_FAST_MODEL],
+  ['gemma2-9b-it', DEFAULT_FAST_MODEL],
+  ['llama-3.3-70b-versatile', DEFAULT_SMART_MODEL],
+  ['llama-3.1-70b-versatile', DEFAULT_SMART_MODEL],
+  ['llama3-70b-8192', DEFAULT_SMART_MODEL],
+  ['mixtral-8x7b-32768', DEFAULT_SMART_MODEL],
+  ['meta-llama/llama-4-scout-17b-16e-instruct', DEFAULT_VISION_MODEL],
+  ['meta-llama/llama-4-maverick-17b-128e-instruct', DEFAULT_VISION_MODEL],
+  ['llama-3.2-11b-vision-preview', DEFAULT_VISION_MODEL],
+  ['llama-3.2-90b-vision-preview', DEFAULT_VISION_MODEL],
+]);
+
+function resolveActiveGroqModel(configured, fallback) {
+  const clean = String(configured || '').trim();
+  if (!clean) return fallback;
+  return RETIRED_GROQ_MODELS.get(clean.toLowerCase()) || clean;
+}
+
+function reasoningOptions(model) {
+  return /^openai\/gpt-oss/i.test(String(model || '')) ? { reasoning_effort: 'low' } : {};
+}
+
+const FAST_MODEL = resolveActiveGroqModel(process.env.GROQ_MODEL, DEFAULT_FAST_MODEL);
+const SMART_MODEL = resolveActiveGroqModel(process.env.GROQ_SMART_MODEL, DEFAULT_SMART_MODEL);
+const VISION_MODEL = resolveActiveGroqModel(process.env.GROQ_VISION_MODEL, DEFAULT_VISION_MODEL);
+const WHISPER_MODEL = String(process.env.GROQ_WHISPER_MODEL || 'whisper-large-v3-turbo').trim();
 const GEMINI_CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || 'gemini-2.0-flash';
 
 function sanitizeText(input, maxLength = 500) {
@@ -87,6 +116,7 @@ async function generateText({ systemPrompt, userPrompt, model = FAST_MODEL, temp
             { role: 'user', content: userPrompt },
           ],
           model: routedModel,
+          ...reasoningOptions(routedModel),
           temperature,
           max_tokens: maxTokens,
         }),
@@ -155,6 +185,7 @@ async function generateStructuredJson({ systemPrompt, userPrompt, schema, model 
             { role: 'user', content: userPrompt },
           ],
           model: routedModel,
+          ...reasoningOptions(routedModel),
           temperature,
           max_tokens: maxTokens,
           response_format: { type: 'json_object' },
@@ -941,7 +972,8 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
     orderStatus: null,
   };
 
-  if (isMockAiMode() || !groq || isCircuitOpen('groq') || getProviderQuotaDecision('groq').exhausted) {
+  const groqQuota = getProviderQuotaDecision('groq');
+  if (isMockAiMode() || !groq || isCircuitOpen('groq') || groqQuota.exhausted) {
     await maybeMockDelay();
     const fallbackProducts = await executors.searchCatalog({ query: safeMessage });
     collected.products = fallbackProducts;
@@ -949,6 +981,8 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
     if (onToken) onToken(reply);
     return { reply, usedAi: false, ...collected };
   }
+
+  const activeAgentModel = groqQuota.preferFallback ? FAST_MODEL : SMART_MODEL;
 
   const historyMessages = Array.isArray(history)
     ? history.slice(-6).map(m => ({
@@ -967,23 +1001,37 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
   const messages = [{ role: 'system', content: systemPrompt }, ...historyMessages, { role: 'user', content: safeMessage }];
 
   try {
-    const firstTurn = await groq.chat.completions.create({
-      model: SMART_MODEL,
-      messages,
-      tools: AGENT_TOOLS,
-      tool_choice: 'auto',
-      temperature: 0.3,
-      max_tokens: 450,
-    });
+    await recordProviderCall('groq');
+    const firstTurn = await withTimeout(
+      groq.chat.completions.create({
+        model: activeAgentModel,
+        ...reasoningOptions(activeAgentModel),
+        messages,
+        tools: AGENT_TOOLS,
+        tool_choice: 'auto',
+        temperature: 0.3,
+        max_tokens: 450,
+      }),
+      getCallTimeoutMs(),
+      'Groq agent turn 1'
+    );
 
     const assistantMsg = firstTurn.choices?.[0]?.message;
     const toolCalls = Array.isArray(assistantMsg?.tool_calls) ? assistantMsg.tool_calls.slice(0, 3) : [];
 
     if (!toolCalls.length) {
-      // Ensure catalog candidates are checked if no tool was invoked
+      recordProviderSuccess('groq');
+      const directContent = assistantMsg?.content?.trim();
+      const isSmallTalk = /^(hi|hello|hey|thanks|thank you|ok|okay|yo|hola|namaste|good morning|good evening|how are you|who are you|what can you do)[!.?\s]*$/i.test(
+        safeMessage
+      );
+      if (directContent && isSmallTalk) {
+        if (onToken) onToken(directContent);
+        return { reply: directContent, usedAi: true, ...collected };
+      }
+
       const fallbackProducts = await executors.searchCatalog({ query: safeMessage });
       collected.products = fallbackProducts;
-      const directContent = assistantMsg?.content?.trim();
       if (directContent && !fallbackProducts.length) {
         if (onToken) onToken(directContent);
         return { reply: directContent, usedAi: true, ...collected };
@@ -993,7 +1041,7 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
       return { reply, usedAi, ...collected };
     }
 
-    messages.push(assistantMsg);
+    const toolResults = [];
 
     for (const tc of toolCalls) {
       let args = {};
@@ -1029,21 +1077,38 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
         toolOutput = orderInfo || { error: 'No matching order found for your account.' };
       }
 
-      messages.push({
-        role: 'tool',
-        tool_call_id: tc.id,
-        content: JSON.stringify(toolOutput),
-      });
+      toolResults.push({ tool: tc.function?.name || 'lookup', output: toolOutput });
     }
 
+    const synthesisMessages = [
+      {
+        role: 'system',
+        content: [
+          'You are AxonCart AI Concierge.',
+          'ONLY cite product names, prices, stock, and order statuses present in <verified_store_results>.',
+          'Keep your final response crisp, structured, and helpful for the shopper.',
+        ].join(' '),
+      },
+      ...historyMessages,
+      {
+        role: 'user',
+        content: `${safeMessage}\n\n<verified_store_results>\n${JSON.stringify(toolResults)}\n</verified_store_results>`,
+      },
+    ];
+
     if (onToken) {
-      const stream = await groq.chat.completions.create({
-        model: SMART_MODEL,
-        messages,
-        temperature: 0.35,
-        max_tokens: 480,
-        stream: true,
-      });
+      const stream = await withTimeout(
+        groq.chat.completions.create({
+          model: activeAgentModel,
+          ...reasoningOptions(activeAgentModel),
+          messages: synthesisMessages,
+          temperature: 0.35,
+          max_tokens: 480,
+          stream: true,
+        }),
+        getCallTimeoutMs(),
+        'Groq agent stream'
+      );
 
       let fullReply = '';
       for await (const chunk of stream) {
@@ -1053,18 +1118,26 @@ async function runShoppingAgent({ message, history = [], ownedGear = [], executo
           onToken(delta);
         }
       }
+      recordProviderSuccess('groq');
       return { reply: fullReply.trim() || 'Here is what I found in our catalog.', usedAi: true, ...collected };
     }
 
-    const finalTurn = await groq.chat.completions.create({
-      model: SMART_MODEL,
-      messages,
-      temperature: 0.35,
-      max_tokens: 480,
-    });
+    const finalTurn = await withTimeout(
+      groq.chat.completions.create({
+        model: activeAgentModel,
+        ...reasoningOptions(activeAgentModel),
+        messages: synthesisMessages,
+        temperature: 0.35,
+        max_tokens: 480,
+      }),
+      getCallTimeoutMs(),
+      'Groq agent final turn'
+    );
+    recordProviderSuccess('groq');
     const reply = finalTurn.choices?.[0]?.message?.content?.trim() || 'Here is what I found in our catalog.';
     return { reply, usedAi: true, ...collected };
   } catch (error) {
+    recordProviderFailure('groq', error);
     console.error('Groq agent execution failed, falling back:', error.message || error);
     const fallbackProducts = await executors.searchCatalog({ query: safeMessage });
     collected.products = fallbackProducts;

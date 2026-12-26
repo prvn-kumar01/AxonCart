@@ -136,9 +136,9 @@ async function exportLangfuseTrace({
     llmCounters.cacheHits += 1;
     llmCounters.llmCallsSaved += 1;
   }
-  if (/8b|whisper|deterministic|mock/i.test(String(model))) {
+  if (/8b|20b|whisper|deterministic|mock/i.test(String(model))) {
     llmCounters.smallModelCalls += 1;
-  } else if (/70b|scout|gemini/i.test(String(model))) {
+  } else if (/70b|120b|27b|qwen|scout|gemini/i.test(String(model))) {
     llmCounters.smartModelCalls += 1;
   }
   llmCounters.estimatedTokens += Math.max(0, Number(estimatedTokens) || 0);

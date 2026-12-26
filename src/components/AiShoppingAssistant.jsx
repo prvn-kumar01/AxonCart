@@ -111,6 +111,7 @@ function AiShoppingAssistant({ addToCart }) {
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
           let buffer = '';
+          let receivedDoneOrError = false;
 
           while (true) {
             // eslint-disable-next-line no-await-in-loop
@@ -133,6 +134,7 @@ function AiShoppingAssistant({ addToCart }) {
                     return copy;
                   });
                 } else if (eventData.type === 'done') {
+                  receivedDoneOrError = true;
                   if (eventData.conversationId) setConversationId(eventData.conversationId);
                   setMessages(prev => {
                     const copy = [...prev];
@@ -145,11 +147,33 @@ function AiShoppingAssistant({ addToCart }) {
                     };
                     return copy;
                   });
+                } else if (eventData.type === 'error') {
+                  receivedDoneOrError = true;
+                  setMessages(prev => {
+                    const copy = [...prev];
+                    const last = copy[copy.length - 1];
+                    copy[copy.length - 1] = {
+                      ...last,
+                      content: last.content || eventData.error || 'Shopping assistant hit a stream error. Please try again.',
+                    };
+                    return copy;
+                  });
                 }
               } catch (_parseErr) {
                 // Ignore incomplete SSE chunks
               }
             }
+          }
+
+          if (!receivedDoneOrError) {
+            setMessages(prev => {
+              const copy = [...prev];
+              const last = copy[copy.length - 1];
+              if (last && last.role === 'assistant' && !last.content) {
+                copy[copy.length - 1] = { ...last, content: 'Stream ended before a complete reply arrived. Please try again.' };
+              }
+              return copy;
+            });
           }
           setLoading(false);
           return;

@@ -39,7 +39,7 @@ Instead of functioning as a generic CRUD storefront or an unconstrained LLM wrap
 | **Catalog Grounding & Pricing** | Unconstrained LLM output; prices and SKUs can hallucinate | Server-side MongoDB ID hydration, `zod` schema validation (`parseJsonWithZod`), live DB stock enforcement, and strict budget caps. |
 | **Setup Engineering** | Single-shot text recommendation | **2-Pass Planner → Critic → Refiner** SSE workflow (`buildSetupLoadoutWithCritic`) + deterministic port/hub/power topology (`SetupBlueprintGraph`). |
 | **Search & Zero-Result Handling** | Basic SQL/regex matching | **Hybrid Semantic + Keyword Search** combining Gemini `gemini-embedding-001` (`768d`) Pinecone vectors + MongoDB regex via **Reciprocal Rank Fusion** (`RRF_K = 60`) + `relaxedAlternatives` rescue. |
-| **Multimodal Interaction** | Text-only search/chat | **Llama 4 Vision** (`meta-llama/llama-4-scout-17b-16e-instruct`) for Desk Photo Audits & Visual Gear Search + **Groq Whisper** (`whisper-large-v3-turbo`) voice search & chat. |
+| **Multimodal Interaction** | Text-only search/chat | **Groq Vision** (`qwen/qwen3.8-27b`) for Desk Photo Audits & Visual Gear Search + **Groq Whisper** (`whisper-large-v3-turbo`) voice search & chat. |
 | **Decision Intelligence** | Static spec tables | **3-Persona Expert Debate** (`Aria`, `Marcus`, `Dev`), **"Should You Buy This?" Regret Predictor**, and Gear Locker compatibility audits. |
 | **Persistent Buyer Memory** | Stateless sessions | MongoDB-backed **Gear Locker** (`user.gearLocker`), **Buyer AI Memory** (`user.aiProfile`), and **Saved AI Chat Sessions** (`Conversation`). |
 | **Checkout & Concurrency** | Naive client-trusted totals | Server-computed totals + automatic `SETUP_BUNDLE_8` (`8%` off, `$150` cap), Stripe PaymentIntents + HMAC webhooks, atomic stock decrements (`stock: { $gte: qty }`) + rollback, and `Idempotency-Key` deduplication. |
@@ -78,9 +78,9 @@ Instead of functioning as a generic CRUD storefront or an unconstrained LLM wrap
 ### AI, Multimodal & Retrieval Stack
 | Model / Tool | Role in AxonCart |
 | :--- | :--- |
-| **`llama-3.3-70b-versatile` (`SMART_MODEL` via `groq-sdk`)** | Tool-calling Shopping Concierge, 2-4 item Comparison Matrix, Setup Loadout Planner, 3-Persona Expert Debate. |
-| **`llama-3.1-8b-instant` (`FAST_MODEL` via `groq-sdk`)** | Setup Critic pass, Regret Predictor (`aiInsights`), Review Pros/Cons summarization, Compatibility trade-off notes, SEO preview, Post-purchase support. |
-| **`meta-llama/llama-4-scout-17b-16e-instruct` (`VISION_MODEL`)** | Visual Gear Search (`POST /api/ai/visual-search`) and 4-metric Desk Photo AI Audit (`POST /api/ai/workspace-audit`). |
+| **`openai/gpt-oss-120b` (`SMART_MODEL` via `groq-sdk`)** | Tool-calling Shopping Concierge, 2-4 item Comparison Matrix, Setup Loadout Planner, 3-Persona Expert Debate. |
+| **`openai/gpt-oss-20b` (`FAST_MODEL` via `groq-sdk`)** | Setup Critic pass, Regret Predictor (`aiInsights`), Review Pros/Cons summarization, Compatibility trade-off notes, SEO preview, Post-purchase support. |
+| **`qwen/qwen3.8-27b` (`VISION_MODEL` via `groq-sdk`)** | Visual Gear Search (`POST /api/ai/visual-search`) and 4-metric Desk Photo AI Audit (`POST /api/ai/workspace-audit`). |
 | **`whisper-large-v3-turbo` (`WHISPER_MODEL`)** | Multilingual Speech-to-Text (`POST /api/ai/voice-transcribe`) in header search and AI drawer. |
 | **`gemini-2.0-flash` (`@google/generative-ai`)** | Automatic chat/JSON fallback when Groq circuit is open, keys are missing, or quota approaches ceiling. |
 | **`models/gemini-embedding-001` (`768d`)** | L2-normalized semantic embeddings (`RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) stored in Pinecone serverless index. |

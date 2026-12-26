@@ -65,7 +65,7 @@ Instead of operating as a basic CRUD storefront or unconstrained chatbot wrapper
 - **2-Pass Planner → Critic → Refiner Setup Builder (`/setup-builder`):**
   Streams step-by-step setup planning over SSE (`/api/ai/loadout/stream`), validates port/wattage/USB-C hub bottlenecks via [catalogSpecs.js](backend/utils/catalogSpecs.js), renders an interactive **Hardware Blueprint Graph** ([SetupBlueprintGraph.jsx](src/components/SetupBlueprintGraph.jsx)), and allows budget-locked per-slot swaps.
 - **Workspace Desk Photo AI Audit (`/workspace-audit`):**
-  Upload a desk setup photo (`PNG`/`JPEG`/`WebP`, verified via binary magic bytes) to **Llama 4 Vision** (`meta-llama/llama-4-scout-17b-16e-instruct`) for a 4-metric workspace scorecard (`ergonomics`, `chargingPower`, `audioFocus`, `cableReadiness`), bottleneck diagnosis, and **3 catalog-grounded upgrade tiers** (`Essential Fix`, `Productivity Boost`, `Creator Dream`).
+  Upload a desk setup photo (`PNG`/`JPEG`/`WebP`, verified via binary magic bytes) to **Groq Vision** (`qwen/qwen3.8-27b`) for a 4-metric workspace scorecard (`ergonomics`, `chargingPower`, `audioFocus`, `cableReadiness`), bottleneck diagnosis, and **3 catalog-grounded upgrade tiers** (`Essential Fix`, `Productivity Boost`, `Creator Dream`).
 - **Visual Gear Search & Groq Whisper Voice Search (`NavigationBar.jsx` & Assistant):**
   Search live inventory by snapping a gadget photo (`POST /api/ai/visual-search`) or speaking naturally in multiple languages via browser `MediaRecorder` + **`whisper-large-v3-turbo`** (`POST /api/ai/voice-transcribe`).
 - **Smart Side-by-Side Comparison & Multi-Persona Expert Debate (`CompareModal.jsx`):**
@@ -91,7 +91,7 @@ Instead of operating as a basic CRUD storefront or unconstrained chatbot wrapper
 
 - **Frontend (`axoncart-frontend`):** React 18, Vite 8, Material-UI 5, Emotion, React Router DOM 6, Axios, Stripe Elements, `react-credit-cards-2`, `@sentry/react`.
 - **Backend (`axoncart-backend`):** Node.js 22, Express 4, MongoDB 6 + Mongoose 8, Redis 7 (`ioredis`) + BullMQ (with `QUEUE_MODE=inline` free-tier toggle), JWT (`HttpOnly` `axon_auth_token` cookies) + `bcryptjs`, Resend API / Nodemailer SMTP, Pino logger, Sentry, Swagger/OpenAPI.
-- **AI & Retrieval:** `groq-sdk` (`llama-3.1-8b-instant`, `llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct`, `whisper-large-v3-turbo`), `@google/generative-ai` (`gemini-embedding-001` `768d` + `gemini-2.0-flash` fallback), Pinecone serverless index, `zod` schema validation, circuit breakers + daily quota routing + semantic cache ([aiResilience.js](backend/services/aiResilience.js)), optional Langfuse Hobby tracing ([llmTracer.js](backend/services/llmTracer.js)).
+- **AI & Retrieval:** `groq-sdk` (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `whisper-large-v3-turbo`), `@google/generative-ai` (`gemini-embedding-001` `768d` + `gemini-2.0-flash` fallback), Pinecone serverless index, `zod` schema validation, circuit breakers + daily quota routing + semantic cache ([aiResilience.js](backend/services/aiResilience.js)), optional Langfuse Hobby tracing ([llmTracer.js](backend/services/llmTracer.js)).
 - **Quality & DevOps:** Jest + Supertest, React Testing Library, Playwright Chromium E2E, `k6`, Prettier, Docker / Docker Compose, GitHub Actions CI/CD pushing multi-stage images to GHCR.
 
 ---
