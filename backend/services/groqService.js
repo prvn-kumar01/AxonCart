@@ -464,27 +464,51 @@ async function compareProductsWithAi({ products = [], focus = '', priority = 'al
 function buildDeterministicLoadout({ mission, budget, candidates, ownedGear = [] }) {
   const ownedRoles = new Set(ownedGear.map(g => g.deviceRole || inferDeviceRole({ name: g.label })).filter(r => r && r !== 'other'));
   const desiredRoles = /\b(creator|camera|video|photo|vlog)\b/i.test(mission)
-    ? ['camera', 'laptop', 'audio']
+    ? ['camera', 'laptop', 'audio', 'accessory']
     : /\b(game|gaming|rtx)\b/i.test(mission)
-    ? ['laptop', 'desktop', 'audio']
+    ? ['laptop', 'desktop', 'audio', 'accessory']
     : /\b(living|cinema|movie|home)\b/i.test(mission)
-    ? ['tv', 'audio', 'tablet']
-    : ['laptop', 'audio', 'tablet'];
+    ? ['tv', 'audio', 'tablet', 'accessory']
+    : /\b(cod|dev|desk|wfh|office|work|productiv)\b/i.test(mission)
+    ? ['laptop', 'audio', 'accessory', 'tv']
+    : ['laptop', 'audio', 'accessory', 'tablet'];
 
+  const activeRoles = desiredRoles.filter(role => !ownedRoles.has(role));
+  const selectedIds = new Set();
   const slots = [];
   let runningCost = 0;
 
-  for (const role of desiredRoles) {
-    if (ownedRoles.has(role)) continue;
-    const roleCandidates = candidates
-      .filter(c => inferDeviceRole(c) === role && c.stock > 0 && runningCost + c.price <= budget)
+  for (let i = 0; i < activeRoles.length; i += 1) {
+    const role = activeRoles[i];
+    const rolePool = candidates
+      .filter(c => !selectedIds.has(String(c._id || c.id)) && inferDeviceRole(c) === role && c.stock > 0)
       .sort((a, b) => (b.rating || 0) - (a.rating || 0) || b.price - a.price);
+
+    if (!rolePool.length) continue;
+
+    // Reserve minimum in-stock cost for remaining roles so the first slot doesn't consume 99% of budget
+    const remainingRoles = activeRoles.slice(i + 1);
+    const minReserve = remainingRoles.reduce((acc, nextRole) => {
+      const cheapestNext = candidates
+        .filter(c => !selectedIds.has(String(c._id || c.id)) && inferDeviceRole(c) === nextRole && c.stock > 0)
+        .sort((a, b) => (a.price || 0) - (b.price || 0))[0];
+      return cheapestNext ? acc + Number(cheapestNext.price || 0) : acc;
+    }, 0);
+
+    const reservedSpendCeiling = remainingRoles.length > 0 ? Math.max(0, budget - minReserve) : budget;
+    let roleCandidates = rolePool.filter(c => runningCost + c.price <= reservedSpendCeiling);
+    if (!roleCandidates.length) {
+      roleCandidates = rolePool.filter(c => runningCost + c.price <= budget);
+    }
+
     if (roleCandidates.length) {
       const picked = roleCandidates[0];
+      const pid = String(picked._id || picked.id);
+      selectedIds.add(pid);
       runningCost += picked.price;
       slots.push({
         slotRole: role,
-        productId: String(picked._id || picked.id),
+        productId: pid,
         reason: `Selected for ${role} role matching your $${budget} target.`,
       });
     }

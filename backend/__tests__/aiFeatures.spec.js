@@ -51,6 +51,22 @@ describe('Integrated Groq + Zod AI & Catalog Intelligence', () => {
       expect(derived.deviceRole).toBe('wearable');
       expect(derived.specs.ecosystem).toBe('Apple');
       expect(derived.aiInsights.skipIf[0]).toMatch(/Android/i);
+
+      const chargerRole = deriveDeviceIntelligence({
+        name: 'Anker 100W 3-Port USB-C GaN II Fast Charger',
+        description: 'Powering laptops, tablets, and phones.',
+        category: 'accessories',
+        brand: 'Anker',
+      });
+      expect(chargerRole.deviceRole).toBe('accessory');
+
+      const dockRole = deriveDeviceIntelligence({
+        name: 'CalDigit TS4 Thunderbolt 4 USB-C Hub Dock',
+        description: '18-port desktop Thunderbolt 4 dock.',
+        category: 'accessories',
+        brand: 'CalDigit',
+      });
+      expect(dockRole.deviceRole).toBe('accessory');
     });
 
     it('detects Apple Watch + Android conflict and duplicate roles against Gear Locker', () => {
@@ -104,6 +120,28 @@ describe('Integrated Groq + Zod AI & Catalog Intelligence', () => {
       expect(res.body.totalCost).toBeLessThanOrEqual(1850);
       expect(res.body.slots.some(s => s.slotRole === 'audio')).toBe(false);
       expect(res.body.slots.some(s => s.slotRole === 'laptop')).toBe(true);
+    });
+
+    it('POST /api/ai/loadout splits budget across multiple roles instead of buying a single maxed item', async () => {
+      const multiCatalog = [
+        { _id: new mongoose.Types.ObjectId().toString(), name: 'LG OLED Pro Laptop', price: 1999, category: 'computers', brand: 'LG', stock: 5, rating: 4.9, description: 'Flagship laptop' },
+        { _id: new mongoose.Types.ObjectId().toString(), name: 'MacBook Air M2', price: 1199, category: 'computers', brand: 'Apple', stock: 6, rating: 4.8, description: 'Laptop' },
+        { _id: new mongoose.Types.ObjectId().toString(), name: 'Sony WH-1000XM5 Headphones', price: 399, category: 'electronics', brand: 'Sony', stock: 10, rating: 4.8, description: 'Headphones' },
+        { _id: new mongoose.Types.ObjectId().toString(), name: 'CalDigit TS4 Thunderbolt 4 Dock', price: 349, category: 'accessories', brand: 'CalDigit', stock: 8, rating: 4.9, description: 'Desktop dock' },
+      ];
+      Product.find.mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockResolvedValue(multiCatalog),
+      });
+
+      const res = await request(app).post('/api/ai/loadout').send({
+        mission: 'coding desk setup',
+        budget: 2000,
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.totalCost).toBeLessThanOrEqual(2000);
+      expect(res.body.slots.length).toBeGreaterThanOrEqual(2);
     });
 
     it('POST /api/ai/loadout/swap swaps slot to cheaper alternative', async () => {

@@ -2,7 +2,7 @@ const Product = require('../models/product');
 const dotenv = require('dotenv');
 const path = require('path');
 const mongoose = require('mongoose');
-const { deriveDeviceIntelligence } = require('../utils/catalogSpecs');
+const { deriveDeviceIntelligence, inferDeviceRole } = require('../utils/catalogSpecs');
 
 // Sample product data -- to be replaced with actual products
 // ONLY RUN ONCE! DO NOT RUN AFTER RUNNING WEAVIATE SYNC
@@ -768,6 +768,16 @@ const seedDB = async ({ force = false, skipIfExists = true } = {}) => {
           .map(doc => Product.updateOne({ _id: doc._id }, { $set: { image: seedImageByName.get(doc.name) } }))
       );
       console.log(`Updated ${brokenImageDocs.length} retired seed product images.`);
+    }
+    const misclassifiedAccessories = await Product.find({ category: 'accessories', deviceRole: { $ne: 'accessory' } }, 'name description category').lean();
+    if (misclassifiedAccessories.length) {
+      await Promise.all(
+        misclassifiedAccessories.map(doc => {
+          const expectedRole = inferDeviceRole({ name: doc.name, description: doc.description, category: doc.category });
+          return Product.updateOne({ _id: doc._id }, { $set: { deviceRole: expectedRole } });
+        })
+      );
+      console.log(`Corrected deviceRole for ${misclassifiedAccessories.length} accessories.`);
     }
     // Backfill structured specs/role/insights cleanly for any existing records missing them
     const missingSpecs = await Product.find({

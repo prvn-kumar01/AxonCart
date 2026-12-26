@@ -11,27 +11,33 @@ const DEVICE_ROLES = [
   'other',
 ];
 
+function matchRoleFromText(text) {
+  if (!text) return null;
+  if (/\b(headphones?|earbuds?|airpods|quietcomfort|wh-1000[a-z0-9]*|audio|speakers?)\b/.test(text)) return 'audio';
+  if (/\b(watch(es)?|wearables?|fitness trackers?)\b/.test(text)) return 'wearable';
+  if (/\b(cameras?|gopro|eos r\d+|alpha|a7[a-z0-9]*|mirrorless)\b/.test(text)) return 'camera';
+  if (/\b(oled tvs?|qled tvs?|smart tvs?|tvs?|televisions?|monitors?)\b/.test(text)) return 'tv';
+  if (/\b(hubs?|docks?|chargers?|adapters?|cables?|mouse|mice|keyboards?|ssd|stands?|cases?|accessories|microphones?|mics?|webcams?|speakerphones?)\b/.test(text)) {
+    return 'accessory';
+  }
+  if (/\b(iphone\s*\d*[a-z]*|smartphones?|galaxy s\d+|pixel \d+|phones?)\b/.test(text)) return 'smartphone';
+  if (/\b(ipads?|tablets?|galaxy tab|surface pro)\b/.test(text)) return 'tablet';
+  if (/\b(gaming pcs?|desktops?|cyberpowerpc|imac|mac mini|towers?)\b/.test(text)) return 'desktop';
+  if (/\b(laptops?|macbooks?|xps|surface laptop|gram|predator|razer blade|thinkpads?|notebooks?)\b/.test(text) || text.includes('computers')) {
+    return 'laptop';
+  }
+  return null;
+}
+
 function inferDeviceRole(product) {
   if (product?.deviceRole && DEVICE_ROLES.includes(product.deviceRole)) {
     return product.deviceRole;
   }
 
-  const text = `${product?.name || ''} ${product?.description || ''} ${product?.category || ''}`.toLowerCase();
+  const nameText = String(product?.name || '').toLowerCase();
+  const fullText = `${product?.name || ''} ${product?.description || ''} ${product?.category || ''}`.toLowerCase();
 
-  if (/\b(headphones?|earbuds?|airpods|quietcomfort|wh-1000[a-z0-9]*|audio|speakers?)\b/.test(text)) return 'audio';
-  if (/\b(iphone\s*\d*[a-z]*|smartphones?|galaxy s\d+|pixel \d+|phones?)\b/.test(text)) return 'smartphone';
-  if (/\b(ipads?|tablets?|galaxy tab|surface pro)\b/.test(text)) return 'tablet';
-  if (/\b(watch(es)?|wearables?|fitness trackers?)\b/.test(text)) return 'wearable';
-  if (/\b(cameras?|gopro|eos r\d+|alpha|a7[a-z0-9]*|mirrorless)\b/.test(text)) return 'camera';
-  if (/\b(oled tvs?|qled tvs?|smart tvs?|tvs?|televisions?|monitors?)\b/.test(text)) return 'tv';
-  if (/\b(gaming pcs?|desktops?|cyberpowerpc|imac|towers?)\b/.test(text)) return 'desktop';
-  if (/\b(hubs?|docks?|chargers?|adapters?|cables?|mouse|mice|keyboards?|ssd|stands?|cases?|accessories|microphones?|mics?|webcams?)\b/.test(text)) {
-    return 'accessory';
-  }
-  if (/\b(laptops?|macbooks?|xps|surface laptop|gram|predator|razer blade|thinkpads?|notebooks?)\b/.test(text) || text.includes('computers')) {
-    return 'laptop';
-  }
-  return 'other';
+  return matchRoleFromText(nameText) || matchRoleFromText(fullText) || 'other';
 }
 
 function inferEcosystem(product) {

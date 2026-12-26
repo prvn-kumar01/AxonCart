@@ -894,12 +894,16 @@ router.post('/:id/reviews', reviewLimiter, optionalAuth, async (req, res) => {
         }
       }).catch(err => console.error('Background enrichment scheduling failed:', err));
     }
+    return undefined;
   } catch (err) {
+    if (res.headersSent) {
+      return undefined;
+    }
     if (err?.name === 'CastError') {
       return res.status(404).send('Product not found');
     }
     console.error(err);
-    res.status(500).send('Server error');
+    return res.status(500).send('Server error');
   }
 });
 
